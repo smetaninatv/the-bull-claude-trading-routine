@@ -41,6 +41,15 @@ orders:
   overnight: true            # also trade the overnight session when IBKR offers one
   overnight_exchange: OVERNIGHT   # IBKR venue for orders placed during the overnight session
 
+cloud:
+  # No-broker cloud runs (cloud scheduled tasks, see README). A cloud schedule
+  # is in UTC, so each routine is scheduled twice (one per US DST state) and a
+  # run goes ahead only inside its ET window below; the other one exits.
+  windows:                       # ET, [from, until)
+    premarket-research: ["07:15", "08:15"]
+    market-open: ["09:35", "10:30"]
+  report_subject_prefix: "[Trading desk]"   # emails are found by this prefix
+
 session:
   # The live schedule (early closes, holidays, overnight hours) is read from
   # IBKR's published trading hours and cached in output/market_hours.json

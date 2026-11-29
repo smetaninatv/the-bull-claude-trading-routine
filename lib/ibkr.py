@@ -74,6 +74,21 @@ def _live_allowed():
     return bool(load_risk().get("account", {}).get("allow_live", False))
 
 
+def broker_available(host=HOST, port=DEFAULT_PORT, timeout=1.0):
+    """True if something is listening on the IB Gateway API port.
+
+    False in a cloud run (no Gateway there) or when Gateway is down; the
+    routines then run in no-broker mode: research only, sized from
+    `account.size_usd`, no orders. Cheap: one TCP connect, no IBKR session.
+    """
+    import socket
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def live_accounts(ib):
     """Managed accounts that are LIVE (real money). Paper accounts start 'DU'."""
     return [a for a in ib.managedAccounts() if not a.startswith("DU")]

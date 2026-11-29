@@ -170,3 +170,49 @@ def desk_status(now=None, path=RUNS_PATH):
 if __name__ == "__main__":
     import pprint
     pprint.pprint(desk_status())
+
+
+# ---------------------------------------------------------------------------
+# No-broker (cloud) runs
+# ---------------------------------------------------------------------------
+
+REPORTS_DIR = os.path.join(_ROOT, "output", "reports")
+
+
+def report_path(routine, now=None):
+    """output/reports/<ET date>-<routine>.md — where a routine's report goes."""
+    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    return os.path.join(REPORTS_DIR, f"{now:%Y-%m-%d}-{routine}.md")
+
+
+def report_subject(routine, now=None):
+    """Email subject for a routine's report: '<prefix> <Routine> — <ET date>'.
+    Local sessions search Gmail for this to pick up a cloud run's results."""
+    from lib.config import load_strategy
+    prefix = ((load_strategy() or {}).get("cloud", {}) or {}).get(
+        "report_subject_prefix", "[Trading desk]")
+    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    return f"{prefix} {routine.replace('-', ' ').capitalize()} — {now:%Y-%m-%d}"
+
+
+def cloud_window(routine, now=None):
+    """Should a scheduled no-broker run of `routine` go ahead now?
+
+    Returns (ok, reason). A cloud schedule is in UTC, so each routine is
+    scheduled twice; only the run inside the ET window of
+    `cloud.windows.<routine>` (config/strategy.yaml) proceeds. Also False on
+    a day with no regular session (weekend/holiday per lib.hours).
+    """
+    from lib.config import load_strategy
+    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    win = (((load_strategy() or {}).get("cloud", {}) or {})
+           .get("windows", {}) or {}).get(routine)
+    if not win:
+        return False, f"no cloud window configured for {routine}"
+    start, end = (datetime.time(*map(int, x.split(":"))) for x in win)
+    if hours.rth_window(now.date()) is None:
+        return False, f"no US market session on {now:%a %b %d} (ET)"
+    if not (start <= now.time() < end):
+        return False, (f"{now:%H:%M} ET is outside the {routine} window "
+                       f"{win[0]}-{win[1]} ET (the other schedule covers it)")
+    return True, f"{routine} window open ({now:%H:%M} ET)"

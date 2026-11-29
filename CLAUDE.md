@@ -42,7 +42,12 @@ copying numbers.
 - **Decision style:** rules build the shortlist and enforce limits; Claude adds
   judgment (news, catalyst, chart read) before recommending.
 - **Runtime:** user's laptop, not always on → skills are triggered manually.
-  Don't assume a run happened on schedule.
+  Don't assume a run happened on schedule. Exception: `premarket-research`
+  and `market-open` also run as **cloud scheduled tasks** in no-broker mode
+  (`lib.ibkr.broker_available()` False): research only, results emailed
+  through the Gmail connector, no orders ever. See
+  [`docs/CLOUD.md`](docs/CLOUD.md). A local session picks those results up
+  from the email.
 - **Time:** US equities, regular hours 9:30–16:00 ET. The real schedule —
   early closes, holidays, pre/post and overnight hours — comes from IBKR's
   published trading hours (`lib.hours`, cached in `output/market_hours.json`,
@@ -98,7 +103,8 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
 - `lib/hours.py` — session schedule from IBKR's published trading hours
   (`refresh`, `session_at`, `rth_window`), with config fallback.
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
-  `output/desk_runs.json`) and `record_run()`. No IBKR connection.
+  `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
+  `report_path()`, `report_subject()`. No IBKR connection.
 - `.claude/skills/<routine>/SKILL.md` — the five routines (procedure only).
 - `.claude/agents/trading-desk.md` — the desk agent: runs the due routine,
   then schedules the next check. Run as the main session

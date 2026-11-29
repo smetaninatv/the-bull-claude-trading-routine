@@ -73,6 +73,14 @@ session starts. You can still run any skill by hand, e.g. `/exit-scan`.
 Check-ins only happen while that session is open (the laptop isn't always on).
 Between them, your protection is the stop resting at IBKR.
 
+## Cloud research (laptop off)
+
+Pre-market research and market-open also run as **cloud scheduled tasks**
+(claude.ai/code → Routines) in no-broker mode: full analysis, no IBKR, no
+orders. Results arrive by email (Gmail connector) and in the run's session
+in the Claude app; you place orders yourself, or pick the report up in a
+local session for orders and the exit scan. How it works: [docs/CLOUD.md](docs/CLOUD.md).
+
 ## Setup
 
 Needs **Python ≥ 3.10** (`ib_async` requirement; macOS's built-in 3.9 is too

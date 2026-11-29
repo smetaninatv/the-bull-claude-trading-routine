@@ -9,6 +9,8 @@ Goal: hand the user a ranked, decision-ready shortlist of day- and swing-trade c
 
 > **MANDATORY for every stock you name (user rule):** any ticker you *suggest, surface, or mention as a candidate* — day OR swing — MUST be presented with **(1) a potential ENTRY price, (2) an EXIT pair = STOP + TARGET, (3) the R:R, and (4) a saved annotated CHART** (`lib.charts.save_chart` with entry/stop/target). Never list a ticker as a candidate without these four. If a name is too extended for a clean entry (R:R poor / at highs), still show the levels but say so plainly and label it "day-trade only / watch" — don't drop the prices. A bare ticker is not an acceptable suggestion.
 
+> **No broker? (cloud run, or Gateway down)** — if `lib.ibkr.broker_available()` is False, follow **[docs/CLOUD.md](../../../docs/CLOUD.md)**: in a scheduled cloud run check `lib.desk.cloud_window("premarket-research")` first and stop silently if it's closed; skip every IBKR step (connect, holdings, account values, order building), use `lib.screener.yahoo_bars` for daily bars, size from `account.size_usd`, turn each step-9 order into an action item, write the report to `lib.desk.report_path(...)` and email it as CLOUD.md says. Everything else runs as below.
+
 ## Steps
 
 0. **Market-closed guard — check FIRST, before anything else.** Covers **weekends AND holidays** with the same explicit notice (never run silently / never present stale data as live).
