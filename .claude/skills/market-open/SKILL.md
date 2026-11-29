@@ -9,6 +9,10 @@ Goal: turn approved candidates into live orders — human-in-the-loop. **Never t
 
 > **MANDATORY for every stock you name (user rule):** any ticker you *suggest, validate, or present* — day OR swing — MUST come with **(1) ENTRY price, (2) EXIT pair = STOP + TARGET, (3) R:R, and (4) a saved annotated CHART** (`lib.charts.save_chart`). This holds whether or not you build an order for it. If a name is extended / R:R is poor, still show the levels and label it ("don't chase / watch / day-trade only") — never name a ticker without its entry, exits, and chart.
 
+> **No broker? (cloud run, or Gateway down)** — if `lib.ibkr.broker_available()` is False, follow **[docs/CLOUD.md](../../../docs/CLOUD.md)**: in a scheduled cloud run check `lib.desk.cloud_window("market-open")` first and stop silently if it's closed. Get the morning shortlist from this morning's report email (Gmail, subject from `lib.desk.report_subject("premarket-research")`); if there is none, build it with the premarket scan boards. Skip steps 1b/1c (holdings, resting orders) and all order building; validate each candidate against the live open as below and give **buy now / wait for <level> / skip** with limit, stop, target, shares (from `account.size_usd`) as an action item; write and email the report as CLOUD.md says.
+>
+> **With a broker, first pick up a cloud report:** if `lib.desk.report_path("premarket-research")` doesn't exist today, look for today's cloud report email and use it as the morning shortlist (CLOUD.md, "Picking up a cloud report").
+
 ## Steps
 
 0. **Market-closed guard — check FIRST.** Covers **weekends AND holidays** identically. Call `lib.realtime.market_closed_reason()` — it returns a human reason (a holiday name, or "the weekend (Saturday)", or weekday off-hours) or `None` when a real session is live.
