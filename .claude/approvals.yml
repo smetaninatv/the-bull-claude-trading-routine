@@ -1,0 +1,7 @@
+version: 1
+rules:
+  - purpose: "Solo repository: when Claude's review passes, Claude approves. Otherwise the author alone is enough."
+    paths: ["**"]
+    verdict: { claude: comments, seats: 1 }  # holds on a fail, and when the review has no result
+    override:
+      - { if: "claude/code_review = pass", verdict: { claude: approves, seats: 1 } }
