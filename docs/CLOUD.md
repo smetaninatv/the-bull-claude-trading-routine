@@ -70,7 +70,7 @@ Sections, in this order:
    that weakens the call ("tape score partial: Yahoo rate-limited").
    Leave this section out when there's nothing.
 5. **Footer**: one small line, e.g. `No broker: research only, holdings not
-   checked, sized from $47,000 · data: yfinance · full report:
+   checked, sized from $<account.size_usd> · data: yfinance · full report:
    output/reports/<file> in the cloud session.`
 
 Leave these out of the email:
