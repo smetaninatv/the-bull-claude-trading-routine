@@ -42,32 +42,66 @@ Setup in a fresh cloud checkout:
 python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt
 ```
 
-## The report
+## The email: decision only
 
-Write it to `lib.desk.report_path(routine)` in Markdown, with exactly these
-sections:
+The email is read on a phone to decide what to place. It holds only what
+changes that decision; everything else stays in the report file. **Say each
+fact once.** If it's in the table, don't repeat it in prose.
 
-- `## Summary` — first line `NO BROKER — research only (holdings not checked)`
-  or the account mode; then the tape read and the number of action items.
-- `## Results` — the skill's boards and tables, concise.
-- `## Action items` — numbered; each says exactly what to do: symbol, side,
-  shares, limit entry, stop, target, R:R, $ deployed, $ at risk, reward, and
-  why. For market-open: **buy now / wait for <level> / skip** per candidate.
-  "None" if there are none.
-- `## Charts` — one chart path per line.
+Sections, in this order:
+
+1. **Headline**: 1–2 lines, e.g. `0 buy now · 5 limit buys to rest · tape
+   6/10 moderate. Place at most 2–3 (holdings not checked).` If nothing is
+   worth placing, say so here and stop after Skipped.
+2. **Action items**: a table with only the orders to place, best first:
+   `# | Sym | Do | Now | Shares | Limit | Stop | Target | R:R | $ in |
+   $ risk | $ reward | Why`.
+   - **Do**: `BUY NOW` or `WAIT` (resting limit).
+   - **Now**: the latest price.
+   - **Why**: 10 words at most, giving the setup plus the one risk that
+     matters.
+   - Under the table, one line: `If all fill: $X in, $Y at risk.`
+   - Market-open: add `(changed)` to Why when a level or verdict differs
+     from pre-market.
+3. **Skipped**: one line, `SYM (reason in ≤5 words), …`. List only names
+   the reader might expect: earlier candidates and the top day-trade names.
+4. **Watch out**: up to 3 bullets, only if a point changes a decision. For
+   example: earnings inside the hold, an unverified headline, or a data gap
+   that weakens the call ("tape score partial: Yahoo rate-limited").
+   Leave this section out when there's nothing.
+5. **Footer**: one small line, e.g. `No broker: research only, holdings not
+   checked, sized from $47,000 · data: yfinance · full report:
+   output/reports/<file> in the cloud session.`
+
+Leave these out of the email:
+- the scan, dip-reversion and social boards
+- swing-gate counts
+- market background prose
+- data-notes paragraphs
+- chart paths
+- skips and candidates with no action
+
+## The report file
+
+Write it to `lib.desk.report_path(routine)` in Markdown. It holds the email
+content above, then `## Details` with the skill's full boards and tables, and
+the chart paths, for anyone who wants the reasoning.
 
 ## Sending it (Gmail connector)
 
 Send with the Gmail connector's `send_message` to the address given in the
 run's prompt (never write the address into the repo):
 
-- `subject`: `lib.desk.report_subject(routine)` — local sessions find the
-  report by it.
-- `htmlBody`: the report as simple HTML (headings, tables, lists); `body`:
-  a plain-text version (no Markdown).
-- `attachments`: up to 8 chart PNGs as file references
-  `sha256:<hash>:<absolute path>` (`shasum -a 256 <file>`), `filename` = the
-  file's name, `mimeType: image/png`.
+- `subject`: `lib.desk.report_subject(routine, headline)`, where `headline`
+  is a short count such as `"0 buy now, 5 wait"` or `"nothing to place"`.
+  Local sessions find the report by the subject prefix.
+- `htmlBody`: the email as simple HTML (one table, short lists, no
+  headings beyond the section names). `body`: a plain-text version (no
+  Markdown).
+- `attachments`: charts for the **action items only**, in table order, up
+  to 5. Attach each as a file reference `sha256:<hash>:<absolute path>`
+  (`shasum -a 256 <file>`), with `filename` = the file's name and
+  `mimeType: image/png`.
 
 If the Gmail connector isn't available, the run's own session (Claude app →
 Code) still holds the full report.

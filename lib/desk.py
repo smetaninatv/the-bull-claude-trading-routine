@@ -185,14 +185,17 @@ def report_path(routine, now=None):
     return os.path.join(REPORTS_DIR, f"{now:%Y-%m-%d}-{routine}.md")
 
 
-def report_subject(routine, now=None):
-    """Email subject for a routine's report: '<prefix> <Routine> — <ET date>'.
-    Local sessions search Gmail for this to pick up a cloud run's results."""
+def report_subject(routine, headline=None, now=None):
+    """Email subject for a routine's report:
+    '<prefix> <Routine> — <ET date>[ · <headline>]', e.g. headline
+    '0 buy now, 5 wait'. Local sessions search Gmail by the prefix to pick up
+    a cloud run's results."""
     from lib.config import load_strategy
     prefix = ((load_strategy() or {}).get("cloud", {}) or {}).get(
         "report_subject_prefix", "[Trading desk]")
     now = (now or datetime.datetime.now(ET)).astimezone(ET)
-    return f"{prefix} {routine.replace('-', ' ').capitalize()} — {now:%Y-%m-%d}"
+    subject = f"{prefix} {routine.replace('-', ' ').capitalize()} — {now:%Y-%m-%d}"
+    return f"{subject} · {headline}" if headline else subject
 
 
 def cloud_window(routine, now=None):
