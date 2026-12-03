@@ -29,6 +29,8 @@ copying numbers.
   (`lib.ibkr.DEFAULT_PORT`).
 - **Sizing** always goes through `lib.config.position_size(...)`, sized off the
   stop that will actually be honored (normally the catastrophic floor).
+  The account size is the live IBKR net liquidation (USD, saved by
+  `connect()`), falling back to `account.size_usd` with no broker.
 - **Entries** are non-marketable limits at a pullback level — never at or above
   market. Use `prepare_entry()` (entry + catastrophic stop, no fixed target)
   by default.
