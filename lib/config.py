@@ -3,12 +3,15 @@
 All position sizing flows through `position_size()` so the risk % and the
 max-position cap are enforced in exactly one place.
 """
+import datetime
+import json
 import math
 import os
 
 import yaml
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EQUITY_CACHE = os.path.join(_ROOT, "output", "account_equity.json")
 
 
 def load_risk(path=None):
@@ -62,12 +65,47 @@ def catastrophic_stop(entry, side="long", risk=None):
     return entry * (1 - pct / 100.0) if side == "long" else entry * (1 + pct / 100.0)
 
 
+def save_account_equity(value_usd, account=None, path=None):
+    """Record the account's NetLiquidation (USD) from IBKR for sizing.
+    `lib.ibkr.connect()` calls this, so any later sizing — in this process or
+    another one — uses the real account value while it is fresh."""
+    path = path or EQUITY_CACHE
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"net_liquidation_usd": float(value_usd), "account": account,
+                   "fetched_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, f)
+
+
+def account_size(risk=None, path=None):
+    """Sizing base in USD and where it came from: `(value, source)`.
+
+    The account's NetLiquidation from IBKR (cached by `connect()`) when it is
+    younger than `account.equity_max_age_hours`; otherwise `account.size_usd`
+    (no broker, e.g. cloud runs). source is 'ibkr' or 'config'."""
+    risk = risk or load_risk()
+    acct = risk["account"]
+    max_age = float(acct.get("equity_max_age_hours", 24))
+    try:
+        with open(path or EQUITY_CACHE, encoding="utf-8") as f:
+            c = json.load(f)
+        at = datetime.datetime.fromisoformat(c["fetched_at"])
+        age_h = (datetime.datetime.now(datetime.timezone.utc) - at).total_seconds() / 3600
+        value = float(c["net_liquidation_usd"])
+        if value > 0 and age_h <= max_age:
+            return value, "ibkr"
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return float(acct["size_usd"]), "config"
+
+
 def position_size(entry, stop, style="swing", risk=None):
     """Return integer share count for a trade, risk-checked and capped.
 
     shares = min(risk_budget / |entry-stop|, capital_cap / entry), floored.
 
-    All limits are PERCENTAGES of `account.size_usd` (no hardcoded $ amounts):
+    All limits are PERCENTAGES of the account (no hardcoded $ amounts): the
+    IBKR net liquidation value when known, else `account.size_usd` — see
+    `account_size()`.
       - risk_budget = account × `<style>.risk_per_trade_pct`%  (max loss if stop hits)
       - capital_cap = account × `<style>.max_position_pct`% if set, else the global
         `limits.max_position_pct`%.
@@ -80,7 +118,7 @@ def position_size(entry, stop, style="swing", risk=None):
     `catastrophic_stop(entry, ...)` — otherwise risk-per-trade is understated.
     """
     risk = risk or load_risk()
-    account = float(risk["account"]["size_usd"])
+    account, _ = account_size(risk)
     style_key = "day_trading" if style.startswith("day") else "swing_trading"
     cfg = risk.get(style_key, {})
 

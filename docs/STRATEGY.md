@@ -100,6 +100,8 @@ shares = min( account × risk% ÷ |entry − stop| ,  account × max_position% �
 ```
 
 Always via `lib.config.position_size(entry, stop, style)` — never by hand.
+`account` is the live IBKR net liquidation value in USD (saved by `connect()`),
+or `account.size_usd` when IBKR isn't reachable (`lib.config.account_size()`).
 
 | | Swing | Day |
 |---|---|---|

@@ -109,7 +109,9 @@ banner and every approval ask says so), `false` refuses it (paper only).
 
 ## Configure
 
-- `config/risk.yaml` — **set `account.size_usd` to your balance**; risk %,
+- `config/risk.yaml` — `account.size_usd` is the **fallback** sizing base (positions
+  are sized off the live IBKR net liquidation value whenever `connect()` has
+  saved one in the last `account.equity_max_age_hours`); risk %,
   position caps, daily loss limit, catastrophic stop %.
 - `config/strategy.yaml` — signal thresholds, trailing-stop settings,
   unfilled-order handling, `no_exit_at_loss`.
