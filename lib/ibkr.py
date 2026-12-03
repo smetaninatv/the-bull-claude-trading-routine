@@ -130,6 +130,13 @@ def connect(host=HOST, port=DEFAULT_PORT, client_id=CLIENT_ID, readonly=False,
     else:
         print(f"[ibkr] paper account {', '.join(ib.managedAccounts())}",
               file=sys.stderr)
+    try:                                   # size positions off the real account
+        from lib.config import save_account_equity
+        nl = account_value(ib, "NetLiquidation")
+        if nl and nl > 0:
+            save_account_equity(nl, ",".join(ib.managedAccounts()))
+    except Exception as e:                 # sizing falls back to account.size_usd
+        print(f"[ibkr] account value not saved: {e!r}", file=sys.stderr)
     try:                                   # keep IBKR's session schedule cached
         from lib import hours
         hours.refresh_if_stale(ib)

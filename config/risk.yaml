@@ -3,10 +3,10 @@
 # then capped so the position value never exceeds max_position_pct of the account.
 
 account:
-  size_usd: 50000           # sizing base set by the user (live NetLiquidation was ~€47k, base EUR).
-                            # Used as a conservative USD sizing base: since 1 EUR > 1 USD,
-                            # the USD buying power is actually a bit higher, so positions are
-                            # slightly undersized (safe). Refine with the live EURUSD rate if desired.
+  size_usd: 50000           # FALLBACK sizing base (USD). Sizing uses the live IBKR net
+                            # liquidation value (USD) saved by connect(); this number is used
+                            # only when IBKR isn't reachable (cloud runs, Gateway down).
+  equity_max_age_hours: 24  # use the saved IBKR value only while it's younger than this
   data_mode: delayed        # delayed | realtime  (paper + delayed is free)
   # Live trading switch. true = connect() accepts a LIVE (U...) Gateway login
   # (real money; every order still needs explicit approval and every ask says
@@ -24,7 +24,8 @@ limits:
   catastrophic_stop_pct: 8.0
   pdt_min_equity_usd: 25000 # below this, US margin accounts face the PDT day-trade limit
 
-# Per-style risk (all relative to account.size_usd — no hardcoded $ amounts):
+# Per-style risk (all relative to the account size — IBKR net liquidation, else
+# account.size_usd; no hardcoded $ amounts):
 day_trading:
   # Day-trade sizing (user-set). Position auto-trims to honor BOTH:
   #   shares = min( risk%/100 * account / |entry-stop|,  max_position_pct/100 * account / entry )

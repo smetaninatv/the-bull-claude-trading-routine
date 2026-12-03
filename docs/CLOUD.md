@@ -14,8 +14,8 @@ yourself** in the IBKR app, or later in a local session.
 | Connect, `set_delayed` | yes | skip |
 | Daily bars | `lib.data.historical_bars` | `lib.screener.yahoo_bars` |
 | Holdings, resting orders, holdings review | from IBKR | skip; say "holdings not checked (no broker)". Fold in `config/watchlist.txt` pins only |
-| Available funds / buying power | `account_value(...)` | not known; size from `account.size_usd` and say so |
-| Sizing | `lib.config.position_size` | same (it uses `account.size_usd`) |
+| Available funds / buying power | `account_value(...)` | not known; say so |
+| Sizing | `lib.config.position_size` off the IBKR net liquidation value | same function; it falls back to `account.size_usd` |
 | Building / transmitting orders | `prepare_entry` → approval → `transmit` | never; each order becomes an **action item** |
 | Session schedule | IBKR hours cache | `lib.hours` falls back to standard hours: an early close is not known |
 
