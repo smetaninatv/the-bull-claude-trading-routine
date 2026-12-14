@@ -135,6 +135,11 @@ suggestion.
 for sizing. The user may decline it per trade; if so, build without it and
 state once that downside is then unbounded.
 
+**Position with no stop** (declined, removed by the user, or cancelled by a
+connection blip): never add a stop below avg cost. Once the position is in
+profit, auto-place `lib.ibkr.profit_lock_stop(...)` (≥ cost, below market).
+Until then report it as `NO STOP (underwater)`.
+
 **Trailing stops (up-only, never lowered):**
 - *Swing:* 2-bar ratchet on daily bars (`ratchet_2bar_stop`, lookback
   `exits.trailing_lookback`, `include_current: false` = the 2 bars before the
@@ -169,7 +174,7 @@ orders are cancelled with `connect(client_id=0)`.
 | Action | Approval? |
 |---|---|
 | New entry, close a position, raise a target, cancel/move an entry | **Yes** |
-| Raise a stop, in-profit OCA lock, re-place a missing protective stop | No (de-risking only) |
+| Raise a stop, in-profit OCA lock, profit-lock stop on an in-profit position with no stop | No (de-risking only) |
 
 ## 7. Open issues
 
