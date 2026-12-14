@@ -20,7 +20,9 @@ copying numbers.
 - **Approval:** orders are built with `transmit=False` and sent via
   `lib.ibkr.transmit(...)` only after the user approves each one. The only
   automatic actions are de-risking ones: raising a stop, the in-profit OCA
-  lock, and re-placing a missing protective stop.
+  lock, and placing a profit-lock stop on an in-profit position that has no
+  stop. A position with no stop gets none while it is below avg cost (user
+  rule).
 - **Paper or live** is decided by the Gateway login (paper = `DU…`, live =
   `U…`), not the port. `connect()` accepts live only when
   `account.allow_live: true` in `config/risk.yaml` (enabled by the user). On a live account, every approval ask must start with

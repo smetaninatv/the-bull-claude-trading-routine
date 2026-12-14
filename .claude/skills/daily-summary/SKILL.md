@@ -17,7 +17,7 @@ Goal: a clean end-of-day record and a short reflection.
    - **Pull the full intraday path** (`lib.realtime.get_intraday_bars(sym, "5m")` for day trades; daily bars for swing) from a lead-in before entry through the close.
    - **Potential vs. actual.** Compute the *best achievable* exit (day high after entry for longs) and what we actually got. Replay the alternative stops to quantify what each would have returned:
      - `lib.indicators.ratchet_2bar_stop(window)` bar-by-bar (the systematic stop),
-     - `lib.indicators.day_trade_stop(window, resting, vwap_buffer_atr=1.5)` (the live rule),
+     - `lib.indicators.day_trade_stop(window, resting, vwap_buffer_atr=exits.day_vwap_buffer_atr)` (the live rule),
      - the actual hand-set stop/target we used.
      Build a table: approach | exit price | exit time | P&L. This shows money left on the table and whether our stop beat or lagged the rule.
    - **Did the planned target get hit?** Compare the day high to the target we set. If we set a fixed target and it wasn't reached, note by how much and whether a trailing stop would have done better.
