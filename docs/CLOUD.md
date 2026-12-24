@@ -104,6 +104,9 @@ run's prompt (never write the address into the repo):
   to 5. Attach each as a file reference `sha256:<hash>:<absolute path>`
   (`shasum -a 256 <file>`), with `filename` = the file's name and
   `mimeType: image/png`.
+- Attach the run log as **`runlog.jsonl`** (`mimeType: application/x-ndjson`;
+  path from `.venv/bin/python -m lib.runlog path`). The Saturday review reads
+  these to find failed steps, data problems and missing runs.
 - Also attach **`picks.json`** (`mimeType: application/json`): one object
   per action-item row in the `lib.scorecard` format — `date`, `sym`, `kind`
   (`day` / `dip` / `swing`), `limit`, `stop`, `target`, `src`
@@ -134,3 +137,14 @@ no files). Plumbing fixes and any evidence-backed rule change go on a
 `claude/suggestion-review-<date>` branch with a pull request; it is never merged
 by the run. No market-hours gate: Saturday has no session, so `cloud_window`
 does not apply.
+
+## Run logs in cloud runs
+
+After the window gate passes, a cloud run opens its log with
+`.venv/bin/python -m lib.runlog start <routine> --mode cloud`, logs each skill step,
+and closes it with `lib.runlog end ok|error "<headline>"` **before** sending the
+email, so the attached `runlog.jsonl` is complete. A run that stops at the window
+gate logs nothing (the other daily fire covers the window).
+
+**Finding the morning email:** search with `includeTrash: true`. A pre-market email
+that was deleted (Dec 16 went to Trash) is still the morning's shortlist.

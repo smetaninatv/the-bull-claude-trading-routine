@@ -276,6 +276,36 @@ def oversold_reversion(extra=None, per=40, knife_gate_200=True, want=("BUYABLE_D
     return out
 
 
+def _repair_daily(symbol, h):
+    """Yahoo sometimes serves the latest daily bar with empty prices (Dec 16:
+    every symbol's Dec 15 bar was NaN, so every swing check came out NaN).
+    Rebuild an empty day from that day's hourly bars; drop it if that fails.
+    Either way it is recorded as a data problem."""
+    import pandas as pd
+    bad = h["Close"].isna()
+    if not bad.any():
+        return h
+    h = h.copy()
+    try:
+        hourly = yahoo.retry(yf.Ticker(symbol).history, period="1mo", interval="1h",
+                             auto_adjust=True, label=f"hourly {symbol}")
+    except Exception:
+        hourly = None
+    fixed = []
+    for ts in h.index[bad]:
+        day = hourly[hourly.index.date == ts.date()] if hourly is not None and not hourly.empty else None
+        if day is not None and not day.empty and day["Close"].notna().any():
+            day = day.dropna(subset=["Close"])
+            h.loc[ts, ["Open", "High", "Low", "Close", "Volume"]] = [
+                float(day["Open"].iloc[0]), float(day["High"].max()), float(day["Low"].min()),
+                float(day["Close"].iloc[-1]), float(day["Volume"].sum())]
+            fixed.append(str(ts.date()))
+    h = h[h["Close"].notna()]
+    yahoo.note_problem(f"daily bars: empty Yahoo bar for {symbol} "
+                       + (f"rebuilt from hourly ({', '.join(fixed)})" if fixed else "dropped"))
+    return h if isinstance(h, pd.DataFrame) else None
+
+
 def yahoo_bars(symbol, period="1y", interval="1d"):
     """Historical OHLCV from Yahoo as a DataFrame matching lib.data's format.
 
@@ -287,6 +317,10 @@ def yahoo_bars(symbol, period="1y", interval="1d"):
                     auto_adjust=True, label=f"bars {symbol}")
     if h is None or h.empty:
         return None
+    if interval == "1d":
+        h = _repair_daily(symbol, h)
+        if h is None or h.empty:
+            return None
     h = h.reset_index()
     h.columns = [str(c).lower() for c in h.columns]
     if "datetime" in h.columns:        # intraday index is 'Datetime'

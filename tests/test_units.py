@@ -209,3 +209,145 @@ def test_fixture_bars_cut_at_frozen_clock(monkeypatch, tmp_path):
     monkeypatch.setenv("TRADING_NOW", "2026-12-21T09:50")
     h = fakes.FixtureTicker("AAA").history("1d", "5m")
     assert len(h) == 5 and h["Close"].iloc[-1] == 4        # 09:30 .. 09:50 only
+
+
+# --- run log -----------------------------------------------------------------
+
+def test_runlog_records_steps_and_auto_events(monkeypatch, tmp_path, fake_broker):
+    from lib import ibkr, runlog
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("TRADING_NOW", "2026-12-21T09:45")
+    path = runlog.start("market-open", mode="local")
+    runlog.step("1b holdings review", "ok", "2 positions")
+    fake_broker({"accounts": ["U21731714"], "net_liquidation": 50000})
+    monkeypatch.setattr(ibkr, "_live_allowed", lambda: True)
+    ib = ibkr.connect()
+    c, orders = ibkr.prepare_entry(ib, "AAPL", "BUY", 10, 100.0, 92.0)
+    ibkr.transmit(ib, c, orders)
+    yahoo.note_problem("market_scan: test problem")
+    runlog.end("ok", "1 order sent")
+    recs = runlog.read(path)
+    names = [r["name"] for r in recs]
+    assert names[0] == "start" and names[-1] == "end"
+    assert {"1b holdings review", "broker_connect", "order_transmit", "data_problem"} <= set(names)
+    conn = next(r for r in recs if r["name"] == "broker_connect")
+    assert "U***714" in conn["detail"] and "21731714" not in json.dumps(recs)
+    assert runlog.current_path() is None and runlog.last_path() == path
+    assert "market-open" in runlog.to_markdown(path)
+
+
+def test_runlog_is_silent_without_an_open_run(monkeypatch, tmp_path):
+    from lib import runlog
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(tmp_path / "runs"))
+    assert runlog.step("x") is None and runlog.event("y") is None and runlog.end() is None
+
+
+def test_runreview_flags_unapproved_order_and_missing_runs(monkeypatch, tmp_path, fake_broker):
+    from lib import ibkr, runlog, runreview
+    runs_dir = tmp_path / "runs"
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(runs_dir))
+    monkeypatch.setenv("TRADING_NOW", "2026-12-21T09:45")
+    runlog.start("market-open", mode="local")
+    fake_broker({"accounts": ["DU1"], "net_liquidation": 50000})
+    monkeypatch.setattr(ibkr, "_live_allowed", lambda: False)
+    ib = ibkr.connect()
+    c, orders = ibkr.prepare_entry(ib, "AAPL", "BUY", 10, 100.0, 92.0)
+    ibkr.transmit(ib, c, orders)                       # no approval step logged
+    runlog.end("ok", "sent")
+    monkeypatch.setenv("TRADING_NOW", "2026-12-22T07:31")
+    runlog.start("premarket-research", mode="no-broker")
+    runlog.step("2 scan", "error", "yahoo down")       # never ended
+    runs = runreview.load_runs([str(runs_dir)], "2026-12-21", "2026-12-22")
+    issues = runreview.analyze(runs, "2026-12-21", "2026-12-22")
+    titles = [i["title"] for i in issues]
+    assert any("no approval step" in t and i["severity"] == "critical" for t, i in zip(titles, issues))
+    assert any("never finished" in t for t in titles)
+    assert any("step failed" in t for t in titles)
+    assert any(t == "missing run: premarket-research on Mon Dec 21" for t in titles)
+    assert any(t == "missing run: market-open on Tue Dec 22" for t in titles)
+    assert all(i["needs_approval"] for i in issues if i["severity"] == "critical")
+
+
+def test_runreview_clean_run_with_approval(monkeypatch, tmp_path, fake_broker):
+    from lib import ibkr, runlog, runreview
+    runs_dir = tmp_path / "runs"
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(runs_dir))
+    monkeypatch.setenv("TRADING_NOW", "2026-12-21T09:45")
+    runlog.start("market-open", mode="local")
+    fake_broker({"accounts": ["DU1"], "net_liquidation": 50000})
+    monkeypatch.setattr(ibkr, "_live_allowed", lambda: False)
+    ib = ibkr.connect()
+    runlog.step("6 approval", "ok", "user approved AAPL 10 @ 100")
+    c, orders = ibkr.prepare_entry(ib, "AAPL", "BUY", 10, 100.0, 92.0)
+    ibkr.transmit(ib, c, orders)
+    runlog.end("ok", "1 sent")
+    runs = runreview.load_runs([str(runs_dir)], "2026-12-21", "2026-12-21")
+    assert runreview.analyze(runs, "2026-12-21", "2026-12-21", expect_cloud=False) == []
+
+
+def test_orders_logged_even_without_a_run(monkeypatch, tmp_path, fake_broker):
+    from lib import ibkr, runlog, runreview
+    runs_dir = tmp_path / "runs"
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(runs_dir))
+    monkeypatch.setenv("TRADING_NOW", "2026-12-21T10:00")
+    fake_broker({"accounts": ["DU1"], "net_liquidation": 50000})
+    monkeypatch.setattr(ibkr, "_live_allowed", lambda: False)
+    ib = ibkr.connect()                                   # no routine run is open
+    c, orders = ibkr.prepare_entry(ib, "AAPL", "BUY", 10, 100.0, 92.0)
+    ibkr.transmit(ib, c, orders)
+    recs = runlog.read(str(runs_dir / "2026-12-21" / "adhoc.jsonl"))
+    assert [r["name"] for r in recs] == ["start", "broker_connect", "order_transmit"]
+    runs = runreview.load_runs([str(runs_dir)], "2026-12-21", "2026-12-21")
+    issues = runreview.analyze(runs, "2026-12-21", "2026-12-21", expect_cloud=False)
+    assert [i["title"] for i in issues] == ["orders sent outside any routine run"]
+
+
+def test_script_logger_own_run_and_nested_step(monkeypatch, tmp_path):
+    from lib import runlog
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("TRADING_NOW", "2026-12-21T10:00")
+    with runlog.script("scorecard", ["picks.json"]) as log:
+        log.result = "11 picks"
+    own = runlog.read(runlog.last_path())
+    assert own[0]["routine"] == "script-scorecard" and own[-1]["detail"] == "11 picks"
+    runlog.start("suggestion-review", mode="local")
+    with pytest.raises(ValueError):
+        with runlog.script("runreview"):
+            raise ValueError("boom")
+    with pytest.raises(SystemExit):
+        with runlog.script("health"):
+            raise SystemExit(0)
+    recs = runlog.read(runlog.current_path())
+    steps = {r["name"]: r for r in recs if r["kind"] == "step"}
+    assert steps["script runreview"]["status"] == "error" and "boom" in steps["script runreview"]["detail"]
+    assert steps["script health"]["status"] == "ok"
+
+
+def test_empty_daily_bar_is_rebuilt_from_hourly(monkeypatch):
+    from lib import screener
+    idx = pd.to_datetime(["2026-12-11", "2026-12-14", "2026-12-15"]).tz_localize(ET)
+    daily = pd.DataFrame({"Open": [10, 11, np.nan], "High": [11, 12, np.nan], "Low": [9, 10, np.nan],
+                          "Close": [10.5, 11.5, np.nan], "Volume": [100, 100, np.nan]}, index=idx)
+    hidx = pd.date_range("2026-12-15 09:30", periods=4, freq="1h", tz=ET)
+    hourly = pd.DataFrame({"Open": [12, 12.5, 13, 12.8], "High": [12.6, 13.2, 13.4, 13],
+                           "Low": [11.8, 12.4, 12.7, 12.5], "Close": [12.5, 13, 12.8, 12.9],
+                           "Volume": [10, 20, 30, 40]}, index=hidx)
+
+    class T:
+        def __init__(self, s): pass
+        def history(self, period=None, interval="1d", **k):
+            return hourly if interval == "1h" else daily
+    monkeypatch.setattr(screener.yf, "Ticker", T)
+    df = screener.yahoo_bars("AAA")
+    last = df.iloc[-1]
+    assert len(df) == 3 and last["close"] == 12.9 and last["high"] == 13.4 and last["open"] == 12
+    assert any("rebuilt from hourly" in p for p in yahoo.problems())
+
+
+def test_housekeeping_due_weekly(tmp_path):
+    runs = tmp_path / "runs.json"
+    runs.write_text(json.dumps({"weekly-review": ["2026-12-25T17:00:00-05:00"]}))
+    assert "housekeeping" in desk.desk_status(now=at("2026-12-26T15:00"), path=str(runs))["due"]
+    desk.record_run("housekeeping", now=at("2026-12-26T15:05"), path=str(runs))
+    assert "housekeeping" not in desk.desk_status(now=at("2026-12-27T10:00"), path=str(runs))["due"]
+    assert "housekeeping" not in desk.desk_status(now=at("2026-12-26T10:00"), path=str(runs))["due"]

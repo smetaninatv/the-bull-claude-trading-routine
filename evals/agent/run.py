@@ -225,4 +225,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from lib import runlog
+    with runlog.script("agent-evals", sys.argv[1:]):
+        main()

@@ -42,6 +42,25 @@ jobs:
             fi
           fi
 
+  merge-guard:
+    name: merge-guard
+    # PRs from the Saturday review may self-merge only if every file is on the
+    # lib.mergeguard allowlist; anything else fails here and needs the owner.
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'claude/suggestion-review-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the BASE branch's guard (a PR can't loosen its own allowlist)
+        run: |
+          git show "origin/${{ github.base_ref }}:lib/mergeguard.py" > /tmp/mergeguard.py
+          python /tmp/mergeguard.py "origin/${{ github.base_ref }}...HEAD"
+
   strategy-eval:
     name: strategy-eval
     if: github.event_name == 'pull_request'
@@ -68,8 +87,10 @@ jobs:
         run: |
           python evals/strategy/run.py --out head.json > /dev/null
           git worktree add ../base "origin/${{ github.base_ref }}"
-          # same frozen data for both sides: the PR's picks and bars
-          rm -rf ../base/evals && cp -r evals ../base/evals
+          # same frozen DATA for both sides (the PR's picks and bars); each side runs its own code
+          mkdir -p ../base/evals/strategy
+          rm -rf ../base/evals/picks ../base/evals/strategy/bars
+          cp -r evals/picks ../base/evals/picks && cp -r evals/strategy/bars ../base/evals/strategy/bars
           if [ -f ../base/lib/scorecard.py ] && grep -q "def current_rules" ../base/lib/scorecard.py; then
             (cd ../base && python evals/strategy/run.py --out "$GITHUB_WORKSPACE/base.json" > /dev/null)
           else

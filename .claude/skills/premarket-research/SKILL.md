@@ -11,6 +11,17 @@ Goal: hand the user a ranked, decision-ready shortlist of day- and swing-trade c
 
 > **No broker? (cloud run, or Gateway down)** — if `lib.ibkr.broker_available()` is False, follow **[docs/CLOUD.md](../../../docs/CLOUD.md)**: in a scheduled cloud run check `lib.desk.cloud_window("premarket-research")` first and stop silently if it's closed; skip every IBKR step (connect, holdings, account values, order building), use `lib.screener.yahoo_bars` for daily bars, size from `account.size_usd`, turn each step-9 order into an action item, write the report to `lib.desk.report_path(...)` and email it as CLOUD.md says. Everything else runs as below.
 
+## Run log (every run)
+
+Record this run's steps and results with `lib.runlog` (see its docstring):
+- First: `.venv/bin/python -m lib.runlog start premarket-research` (`--mode cloud` in a cloud run).
+- After each numbered step: `.venv/bin/python -m lib.runlog step "<step no. + name>" ok|warn|error|skip "<one-line result>"` —
+  `warn` for degraded data, `skip` for a step that didn't apply, `error` for a step that failed.
+- **Before every `lib.ibkr.transmit(...)`:** log the approval, e.g. `step "approval" ok "user approved CARG 189 @ 33.01 (LIVE)"`. An order sent with no approval step is flagged critical by the weekly analysis. Automatic de-risking (stop raise, profit lock) needs no approval step: the code logs it.
+- Last: `.venv/bin/python -m lib.runlog end ok|error "<the headline result>"`.
+- Broker connections, orders, the profit lock and data problems are logged by the code itself.
+- Cloud runs attach the log (`.venv/bin/python -m lib.runlog path`) to their email as `runlog.jsonl`.
+
 ## Steps
 
 0. **Market-closed guard — check FIRST, before anything else.** Covers **weekends AND holidays** with the same explicit notice (never run silently / never present stale data as live).

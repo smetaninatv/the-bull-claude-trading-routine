@@ -1,6 +1,6 @@
 ---
 name: suggestion-review
-description: Weekly suggestion review (Saturday evening, also on demand). Collects the week's trade suggestions from the desk's pre-market and market-open emails, replays each against real 5-minute prices (would it have filled, hit its target or its stop?), explains what worked, what didn't and why, re-scores the same picks under alternative stop/dip rules, emails the report, and proposes skill/code/config improvements on a branch + pull request for the user to approve (never merged by this skill).
+description: Weekly suggestion review (Saturday evening, also on demand). Collects the week's trade suggestions from the desk's pre-market and market-open emails, replays each against real 5-minute prices (would it have filled, hit its target or its stop?), explains what worked, what didn't and why, re-scores the same picks under alternative stop/dip rules, analyses the week's run logs for failures and missing runs, fixes non-critical issues (PR merged after tests pass), and emails the report with critical fixes (orders, risk, trading rules) as PRs awaiting the user's approval.
 ---
 
 # Suggestion review
@@ -10,6 +10,16 @@ take. This is not the P&L review of real trades (that is `/weekly-review`).
 
 Read [docs/STRATEGY.md](../../../docs/STRATEGY.md) first. Tool: `lib.scorecard`
 (replay rules are in its docstring — quote them in the report).
+
+## Run log (every run)
+
+Record this run's steps and results with `lib.runlog` (see its docstring):
+- First: `.venv/bin/python -m lib.runlog start suggestion-review` (`--mode cloud` in a cloud run).
+- After each numbered step: `.venv/bin/python -m lib.runlog step "<step no. + name>" ok|warn|error|skip "<one-line result>"` —
+  `warn` for degraded data, `skip` for a step that didn't apply, `error` for a step that failed.
+- Last: `.venv/bin/python -m lib.runlog end ok|error "<the headline result>"`.
+- Broker connections, orders, the profit lock and data problems are logged by the code itself.
+- Cloud runs attach the log (`.venv/bin/python -m lib.runlog path`) to their email as `runlog.jsonl`.
 
 ## 1. Window
 
@@ -76,14 +86,56 @@ Then **Why** — at most 5 bullets, each tied to numbers in the tables. Look for
 - dip vs swing vs day results; market-open's drops of premarket picks — right or wrong;
 - picks repeated across days; data gaps the emails flagged ("Watch out" lines).
 
+## 4b. Run logs and issues
+
+Analyse how the routines themselves ran this week, not only what they suggested.
+
+- Collect the run logs: the `runlog.jsonl` attachment of every desk email in the
+  window (`download_gmail_attachment` into `output/reviews/<date>-runlogs/<email date>-<routine>.jsonl`),
+  plus local `output/runs/` when running locally.
+- `.venv/bin/python -m lib.runreview --since <monday> --until <run date> --dir output/runs --dir output/reviews/<date>-runlogs --md output/reviews/<date>-runreview.md --json output/reviews/<date>-runreview.json`
+- It flags: **critical** — order activity in a no-broker run, an order sent with no
+  `approval` step logged, an automatic profit lock below cost; **major** — runs that
+  never finished or ended in error, failed steps, missing scheduled runs, a data problem
+  in 3+ runs; **minor** — slow runs, one-off data problems.
+- Emails from before run logs existed have no attachment: note "no run log" for them
+  rather than reporting a missing run.
+- For each issue, read the evidence (the run log; locally also the cloud transcript via
+  RemoteTrigger `get_run_log`) and write the **root cause** and a **proposed fix** in one
+  line each.
+
 ## 5. Improve skills and code
+
+**Which fixes need the user's approval.** Classify every fix before touching anything:
+- **Critical — ask first, never apply on your own:** anything in `lib/ibkr.py` order
+  paths, `config/risk.yaml`, sizing (`lib.config.position_size`, `stop_plan`), the
+  approval / live-account / `no_exit_at_loss` / catastrophic-stop invariants, and any
+  trading rule (`config/strategy.yaml`, `docs/STRATEGY.md`, rule text in a skill).
+  Put each on its own branch `claude/needs-approval-<date>-<slug>`, open a PR with the
+  label `needs-approval` and the evidence, and do **not** merge it. In the email, list
+  it under **NEEDS YOUR APPROVAL** with the PR link and a yes/no question. Locally, ask
+  the user (AskUserQuestion) instead.
+- **Non-critical — fix it:** defined by a PATH ALLOWLIST, not by judgement:
+  `lib.mergeguard.SELF_MERGE_ALLOW` (frozen eval data, cleanup /
+  scorecard / health / Yahoo-layer code, a few test files, TESTING.md). Never
+  the invariant tests, the guard, the run log / issue analysis (they hold the approval
+  evidence), skills, rules text, config or order code. Fix on
+  `claude/suggestion-review-<date>`, add or update a test, run
+  `.venv/bin/python -m pytest tests -q`, open the PR. Merge it yourself ONLY if
+  `.venv/bin/python -m lib.mergeguard origin/main...HEAD` prints OK **and** the PR's
+  `fast-checks` and `merge-guard` checks pass. Anything else — even a one-line change
+  in `lib/indicators.py`, `lib/screener.py`, a skill or CI — is treated as critical.
+  If `gh` can't merge from where you run, leave it open and say "ready to merge
+  (non-critical, merge-guard OK)".
+
+
 
 Two kinds of change, handled differently:
 
-1. **Plumbing fixes** (a parsing bug, a data source failing, a wrong column, the
-   scorecard itself): fix it, with a short test run.
-2. **Trading rules** (anything in `config/*.yaml`, `docs/STRATEGY.md`, or the rule
-   text of a skill): propose only when the 4-week evidence supports it:
+1. **Plumbing fixes** (non-critical, see above): fix, test, PR, merge once
+   `fast-checks` pass.
+2. **Trading rules** (critical, see above): propose only when the 4-week evidence
+   supports it, on a `needs-approval` PR:
    - at least 15 filled picks in the 4-week file;
    - the change beats the current rules (`current=True` row of the what-if) by
      **≥ 2R in total**, and still beats it with the single best trade removed;
@@ -97,12 +149,26 @@ set so CI can score future rule changes against them —
 `.venv/bin/python -m pytest tests -q` (must pass). The PR's `strategy-eval` check then
 shows the current rules' result on the grown set.
 
-All changes go on a branch `claude/suggestion-review-<date>` with a pull request
-(title "Suggestion review <date>: …", body = the evidence table). **Never merge it,
-never push to main** — the user approves rule changes (CLAUDE.md invariants). If
-`gh` is unavailable, push the branch and put the compare URL in the email.
+Non-critical changes (fixes, this week's picks and bars) go on
+`claude/suggestion-review-<date>` (PR title "Suggestion review <date>: …"); critical
+ones on their own `needs-approval` PRs. **Never push to main, and never merge a
+critical PR** — the user approves those (CLAUDE.md invariants). If `gh` is
+unavailable, push the branches and put the compare URLs in the email.
 Respect every CLAUDE.md invariant: no change may weaken approvals, the live-account
 guard, `no_exit_at_loss`, or the catastrophic stop without the user asking.
+
+## 5b. Clean up (after the fixes)
+
+Once the fixes are committed and the report files are written:
+- On the review's own PR branch: `.venv/bin/python -m lib.cleanup --evals --apply`
+  prunes `evals/picks/*.json` older than `housekeeping.keep_eval_picks_weeks` and the
+  bars no kept pick needs; commit that with the week's picks (non-critical).
+- Locally (not in the cloud, where the workspace is thrown away): also
+  `.venv/bin/python -m lib.cleanup --apply` for old run logs, stored picks and
+  scorecards, reports, charts, caches and temp folders (`housekeeping:` in
+  config/strategy.yaml). On the laptop the desk also runs the `housekeeping`
+  routine weekly.
+- Put the one-line cleanup result in the report's footer.
 
 ## 6. Report
 
@@ -113,11 +179,17 @@ Email (Gmail `send_message` to the user's own address; cloud: same as other rout
   1. Headline line (week total R, fills / suggestions, targets / stops / open).
   2. **Worked**, **Didn't**, **Never filled** lists (step 4).
   3. **Why** (≤ 5 bullets).
-  4. **Changes**: the PR link and one line per change, or "none" and why.
-  5. Footer: replay rules in one line (5-min bars from email time, limits rest
+  4. **Run log & issues**: runs per routine and how they ended, then the issue
+     table from `lib.runreview` (severity · issue · root cause · fix).
+  5. **Fixed**: the merged non-critical PR(s), one line per fix.
+  6. **NEEDS YOUR APPROVAL**: one line per critical fix: what, why, PR link,
+     and the question ("Approve? reply yes/no or merge/close the PR"). Omit if none.
+  7. **Rule changes**: the evidence-backed rule PR, or "none" and why.
+  8. Footer: replay rules in one line (5-min bars from email time, limits rest
      `orders.stale_entry_sessions` sessions, stop counted first on a shared bar,
      regular hours only, open trades at last price) and "R = risk per trade".
-- Attach `<date>-picks.json` (next week's history) and `<date>-scorecard.md`.
+- Attach `<date>-picks.json` (next week's history), `<date>-scorecard.md`,
+  `<date>-runreview.md` and this run's own `runlog.jsonl`.
 - Save the same body to `output/reviews/<date>-suggestion-review.md`.
 
 Locally, also show the report in the session. Record nothing in the trade log:
