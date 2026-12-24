@@ -123,7 +123,8 @@ Analyse how the routines themselves ran this week, not only what they suggested.
   `claude/suggestion-review-<date>`, add or update a test, run
   `.venv/bin/python -m pytest tests -q`, open the PR. Merge it yourself ONLY if
   `.venv/bin/python -m lib.mergeguard origin/main...HEAD` prints OK **and** the PR's
-  `fast-checks` and `merge-guard` checks pass. Anything else — even a one-line change
+  `fast-checks` and `merge-guard` checks pass. Never use `gh pr merge --admin` or any
+  other override; if GitHub says the PR is blocked, it waits for the user. Anything else — even a one-line change
   in `lib/indicators.py`, `lib/screener.py`, a skill or CI — is treated as critical.
   If `gh` can't merge from where you run, leave it open and say "ready to merge
   (non-critical, merge-guard OK)".
