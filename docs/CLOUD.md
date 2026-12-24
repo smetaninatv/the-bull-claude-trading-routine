@@ -117,3 +117,14 @@ exist, look for the cloud email: Gmail `search_threads` with
 Save its text to that report path and use its candidates as the morning
 shortlist. Then the local session can do what the cloud couldn't: holdings
 review, orders with approval, exit scan.
+
+## Saturday suggestion review (cloud)
+
+`/suggestion-review` runs as a cloud scheduled task on Saturday evening. It
+reads the week's desk emails (Gmail), replays every suggestion with
+`lib.scorecard`, and emails the scorecard with `picks.json` attached (the next
+week's run reads those attachments as its 4-week history, since cloud runs keep
+no files). Plumbing fixes and any evidence-backed rule change go on a
+`claude/suggestion-review-<date>` branch with a pull request; it is never merged
+by the run. No market-hours gate: Saturday has no session, so `cloud_window`
+does not apply.
