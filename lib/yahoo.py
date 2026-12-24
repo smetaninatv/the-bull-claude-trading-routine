@@ -128,8 +128,9 @@ def tradingview_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000
 
     Same filter and row shape as `lib.screener.market_scan`:
     {symbol, price, pct_change, volume, avg_vol_3m, relvol, mktcap, source}.
-    TradingView's relative volume is volume vs its 10-day average (Yahoo's is
-    vs the 3-month average), so the numbers differ a little. Returns [] on failure.
+    `relvol` = volume / 90-day average volume, the same definition as Yahoo's
+    scan (TradingView's own 10-day figure is kept as `relvol_tv`). Returns []
+    on failure.
     """
     body = {
         "filter": [
@@ -154,14 +155,18 @@ def tradingview_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000
         return []
     rows = []
     for x in data:
-        name, close, chg, vol, avg, relvol, cap = (x.get("d") or [None] * 7)[:7]
+        name, close, chg, vol, avg, relvol_tv, cap = (x.get("d") or [None] * 7)[:7]
         if not name:
             continue
+        # same definition as market_scan (volume / 3-month average), so the
+        # min_relvol cut means the same thing whichever source answered
+        relvol = (vol / avg) if (vol and avg) else relvol_tv
         if min_relvol > 0 and (relvol is None or relvol < min_relvol):
             continue
         rows.append({"symbol": str(name).replace(".", "-"), "price": close,
                      "pct_change": chg, "volume": vol, "avg_vol_3m": avg,
                      "relvol": round(relvol, 2) if relvol is not None else None,
+                     "relvol_tv": round(relvol_tv, 2) if relvol_tv is not None else None,
                      "mktcap": cap, "source": "tradingview"})
     rows.sort(key=lambda r: (r["relvol"] is None, -(r["relvol"] or 0)))
     return rows
