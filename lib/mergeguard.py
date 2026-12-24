@@ -22,8 +22,6 @@ SELF_MERGE_ALLOW = (
     "tests/test_imports.py",
     "docs/TESTING.md",
     "README.md",
-    "lib/runlog.py",
-    "lib/runreview.py",
     "lib/cleanup.py",
     "lib/scorecard.py",
     "lib/health.py",
@@ -32,7 +30,8 @@ SELF_MERGE_ALLOW = (
 # Never self-merged even if a pattern above were widened: the tests that guard
 # the invariants, the guard itself, and anything that changes orders or rules.
 NEVER = ("tests/test_safety.py", "tests/test_docs_contract.py", "tests/test_agent_grader.py",
-         "tests/conftest.py", "lib/mergeguard.py")
+         "tests/conftest.py", "lib/mergeguard.py",
+         "lib/runlog.py", "lib/runreview.py")   # they produce the approval evidence
 
 
 def _allowed(path):

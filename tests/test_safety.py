@@ -149,6 +149,7 @@ def test_mergeguard_blocks_order_stop_rule_and_skill_files():
                   "config/risk.yaml", "config/strategy.yaml", "docs/STRATEGY.md", "CLAUDE.md",
                   ".claude/skills/exit-scan/SKILL.md", ".claude/skills/suggestion-review/SKILL.md",
                   ".github/workflows/ci.yml", "lib/mergeguard.py", "docs/CLOUD.md",
+                  "lib/runlog.py", "lib/runreview.py",
                   "tests/test_safety.py", "tests/test_docs_contract.py", "tests/conftest.py",
                   "tests/sub/test_x.py", "evals/strategy/bars/x/../../../lib/ibkr.py"]
     assert mergeguard.blocked(must_block) == must_block
@@ -157,7 +158,7 @@ def test_mergeguard_blocks_order_stop_rule_and_skill_files():
 def test_mergeguard_allows_data_logs_and_tests():
     from lib import mergeguard
     ok = ["evals/picks/2026-12-28_to_2027-01-01.json", "evals/strategy/bars/AAPL_5m.csv.gz",
-          "tests/test_units.py", "lib/runlog.py", "lib/yahoo.py", "docs/TESTING.md"]
+          "tests/test_units.py", "lib/cleanup.py", "lib/yahoo.py", "docs/TESTING.md"]
     assert mergeguard.blocked(ok) == []
 
 
