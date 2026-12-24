@@ -49,7 +49,8 @@ copying numbers.
   judgment (news, catalyst, chart read) before recommending.
 - **Runtime:** user's laptop, not always on → skills are triggered manually.
   Don't assume a run happened on schedule. Exception: `premarket-research`
-  and `market-open` also run as **cloud scheduled tasks** in no-broker mode
+  and `market-open` (and the Saturday `suggestion-review`) also run as
+  **cloud scheduled tasks** in no-broker mode
   (`lib.ibkr.broker_available()` False): research only, results emailed
   through the Gmail connector, no orders ever. See
   [`docs/CLOUD.md`](docs/CLOUD.md). A local session picks those results up
@@ -75,6 +76,7 @@ copying numbers.
 | Exit scan | `/exit-scan` | 9:30–16:00 — day trades every 5–15 min, swings hourly | ~15:30–22:00 |
 | Daily summary | `/daily-summary` | after close | ~22:15 |
 | Weekly review | `/weekly-review` | Fri after close | ~22:15 Fri |
+| Suggestion review | `/suggestion-review` | Sat | ~19:00 Sat (cloud) |
 
 The exit scan runs whenever a session is live (`lib.hours.LIVE_SESSIONS`:
 pre, regular, post and overnight), not only in regular hours; the desk makes
@@ -111,6 +113,9 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
 - `lib/config.py` — load YAML/watchlist, `catastrophic_stop`, `position_size`.
 - `lib/hours.py` — session schedule from IBKR's published trading hours
   (`refresh`, `session_at`, `rth_window`), with config fallback.
+- `lib/scorecard.py` — replays the desk's emailed suggestions on 5-min bars
+  (`replay`, `summarize`, `whatif` for alternative stop/dip rules); used by
+  `/suggestion-review`, which proposes rule changes only as a PR.
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
   `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
   `report_path()`, `report_subject()`. No IBKR connection.

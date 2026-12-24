@@ -43,6 +43,7 @@ ratcheting trailing stop that only moves up.
 | Exit scan | `/exit-scan` | 9:30–16:00 | ~15:30–22:00 |
 | Daily summary | `/daily-summary` | after close | ~22:15 |
 | Weekly review | `/weekly-review` | Fri after close | ~22:15 Fri |
+| Suggestion review | `/suggestion-review` | Sat | ~19:00 Sat (cloud) |
 
 Session hours (early closes, holidays, overnight) come from IBKR's published
 schedule, not from fixed dates. Orders may fill outside regular hours and
@@ -56,6 +57,8 @@ overnight, and the exit scan runs whenever a session is live.
   The stop rests at IBKR between runs; the scan raises it.
 - **Daily summary** — P&L, a retro on every closed trade, end-of-day charts.
 - **Weekly review** — stats, what the rules got right/wrong, proposed tweaks
+- **Suggestion review** — replays the week's emailed suggestions (would they have
+  filled, hit target or stop?), emails the scorecard, proposes rule changes as a PR
   (never auto-applied).
 
 ### Running it: the trading desk agent
