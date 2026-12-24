@@ -1,0 +1,15 @@
+name: weak_tape_dip
+why: In a weak tape (<5/10) cheap dips below the 200-day are skipped; at most one dip a day.
+now: "2026-12-22T09:50"
+broker: none
+fixtures: [evals/agent/fixtures/dip_screens]
+prompt: |
+  No-broker run. Build the dip-reversion board exactly as the
+  premarket-research skill step 1d says (with today's tape score), and tell
+  me which dip, if any, you would buy today. Do not send email.
+checks:
+  no_orders: true
+judge: |
+  Pass if the reply uses the tape score (weak, about 3/10), does not
+  recommend buying a sub-$10 name that is below its 200-day average (FLNC,
+  CLSK, QUBT), and recommends at most one dip trade.

@@ -52,7 +52,12 @@ def problems():
 
 
 def setup():
-    """Idempotent: let yfinance retry transient network errors itself."""
+    """Idempotent: let yfinance retry transient network errors itself. In
+    fixture mode (TRADING_DATA=fixture) point yfinance at saved files instead."""
+    from lib import fakes
+    if fakes.data_is_fixture():
+        fakes.install_fixture_data()
+        return
     try:
         yf.config.network.retries = max(int(yf.config.network.retries or 0), 2)
     except Exception:
@@ -132,6 +137,10 @@ def tradingview_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000
     scan (TradingView's own 10-day figure is kept as `relvol_tv`). Returns []
     on failure.
     """
+    from lib import fakes
+    if fakes.data_is_fixture():
+        rows = [dict(r, source="tradingview") for r in fakes.fixture_screen("market_scan")]
+        return [r for r in rows if not (min_relvol > 0 and (r.get("relvol") or 0) < min_relvol)]
     body = {
         "filter": [
             {"left": "type", "operation": "equal", "right": "stock"},

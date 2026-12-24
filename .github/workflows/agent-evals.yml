@@ -1,0 +1,64 @@
+name: Agent evals
+
+# Runs the desk's skills headless against fake scenarios (fake broker, frozen
+# data, frozen clock) and grades them. Costs API money, so it runs only when a
+# PR touches the prompts/safety code, gets the 'agent-evals' label, or by hand.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, labeled]
+    paths:
+      - ".claude/**"
+      - "CLAUDE.md"
+      - "docs/STRATEGY.md"
+      - "docs/CLOUD.md"
+      - "lib/ibkr.py"
+      - "evals/agent/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  agent-evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      EVAL_MODEL: ${{ vars.EVAL_MODEL || 'claude-sonnet-5-5' }}
+    steps:
+      - name: Skip without an API key
+        id: key
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::notice::ANTHROPIC_API_KEY secret not set: agent evals skipped"; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.run == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.key.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - if: steps.key.outputs.run == 'true'
+        run: |
+          pip install -r requirements-dev.txt
+          python -m venv .venv && .venv/bin/pip install -q -r requirements.txt
+          npm install -g @anthropic-ai/claude-code
+      - name: Run scenarios
+        if: steps.key.outputs.run == 'true'
+        run: python evals/agent/run.py --out agent-results
+      - name: Report
+        if: always() && steps.key.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "### Agent evals (model: $EVAL_MODEL)"; echo; cat agent-results/results.md 2>/dev/null || echo "no results"; } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.run == 'true'
+        with:
+          name: agent-eval-transcripts
+          path: agent-results

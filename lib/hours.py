@@ -25,6 +25,7 @@ import sys
 import pytz
 
 from lib.config import load_strategy
+from lib import clock as _clock
 
 ET = pytz.timezone("US/Eastern")
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,7 +110,7 @@ def refresh(ib, symbol=None, path=None):
     cfg = _cfg()
     symbol = symbol or cfg["symbol"]
     cache = _load(path)
-    now = datetime.datetime.now(ET)
+    now = _clock.now_et()
     old_timeout = getattr(ib, "RequestTimeout", 0)
     ib.RequestTimeout = cfg["timeout_s"]
     try:
@@ -153,7 +154,7 @@ def refresh_if_stale(ib, path=None):
     retrying a failed attempt at most every `session.hours_retry_minutes`."""
     cfg = _cfg()
     cache = _load(path)
-    now = datetime.datetime.now(ET)
+    now = _clock.now_et()
     fetched = _ts(cache.get("fetched"))
     attempt = _ts(cache.get("last_attempt"))
     if fetched and now - fetched < datetime.timedelta(hours=cfg["refresh_hours"]):
@@ -239,7 +240,7 @@ def standard_rth_close():
 def source(d=None, sched=None):
     """'ibkr' if IBKR's published schedule covers date `d`, else 'default'."""
     sched = sched or Schedule()
-    d = d or datetime.datetime.now(ET).date()
+    d = d or _clock.now_et().date()
     return "ibkr" if sched.covers(d) else "default"
 
 
@@ -256,7 +257,7 @@ def session_at(now=None, sched=None):
     """
     cfg = _cfg()
     sched = sched or Schedule()
-    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    now = (now or _clock.now_et()).astimezone(ET)
     d = now.date()
     within = lambda xs: any(a <= now < b for a, b in xs)  # noqa: E731
 

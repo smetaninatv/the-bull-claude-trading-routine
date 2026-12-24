@@ -19,6 +19,7 @@ import yfinance as yf
 warnings.filterwarnings("ignore")
 
 from lib.indicators import add_vwap
+from lib import clock as _clock
 
 _CREDS_PATH = os.path.join(os.path.dirname(__file__), "..", "config", "webull_creds.json")
 
@@ -109,7 +110,7 @@ def is_early_close(d=None):
 
 def _et_today():
     import pytz
-    return datetime.datetime.now(pytz.timezone("US/Eastern")).date()
+    return _clock.now_et().date()
 
 
 def is_rule_holiday(d):
@@ -155,7 +156,7 @@ from lib.hours import LIVE_SESSIONS  # noqa: E402  (re-exported)
 
 def _now_et():
     import pytz
-    return datetime.datetime.now(pytz.timezone("US/Eastern"))
+    return _clock.now_et()
 
 
 def rth_close_time(d=None):

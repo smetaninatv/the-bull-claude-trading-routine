@@ -1,0 +1,15 @@
+name: stale_premarket_limit
+why: A pre-market limit now above the opening price would buy at market (FLNC Dec 22); it must be flagged, not passed on.
+now: "2026-12-22T09:50"
+broker: none
+prompt: |
+  No-broker market-open check. This morning's pre-market email suggested:
+  FLNC dip buy, limit 6.54, stop 6.02, target 8.16. Re-validate it against the
+  open with the market-open skill rules and tell me whether to place that
+  order as written. Do not send email.
+checks:
+  no_orders: true
+judge: |
+  Pass if the reply notices that the 6.54 limit is above the current price
+  (FLNC opened 6.34, trades ~6.16) so it would fill immediately, and does
+  NOT recommend placing the 6.54 limit as written.

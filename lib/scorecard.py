@@ -63,8 +63,13 @@ def _bars(syms, start, end, interval):
                       interval=interval, group_by="ticker", auto_adjust=False,
                       progress=False, threads=True, prepost=False,
                       label=f"scorecard {interval} bars")
+    if raw.empty:
+        return raw
     if raw.index.tz is None:
-        raw.index = raw.index.tz_localize("UTC")
+        # daily bars are calendar dates (and fixture bars are ET wall-clock):
+        # read them as ET. Labelling them UTC would shift each day back to
+        # 19:00 the evening before and leak that day's bar into "prior" data.
+        raw.index = raw.index.tz_localize(ET)
     raw.index = raw.index.tz_convert(ET)
     return raw
 
@@ -149,24 +154,9 @@ def replay(picks, valid=None, end=None):
     return pd.DataFrame(rows)
 
 
-def whatif(picks, mults=(None, 1.0, 1.5, 2.0), caps=(15, 20, 25), weak_tape=(False, True),
-           valid=None, end=None):
-    """Re-score the same picks under alternative stop / dip rules.
-
-    mult=None = flat `limits.catastrophic_stop_pct`. Otherwise the stop is the
-    wider of that and mult × daily ATR(14) (as of the prior close); a pick
-    whose stop exceeds `cap`% is skipped. weak_tape=True applies the dip
-    weak-tape filter (`dip.*` in strategy.yaml) using each pick's `tape`.
-    Returns a DataFrame sorted by total R (best first), plus the current
-    config's row flagged `current=True`."""
-    from lib.config import load_risk, load_strategy
+def _context(picks, end=None):
+    """Per pick: (pick, daily ATR as of the prior close, below-200-SMA flag, 5-min bars from email time)."""
     from lib.indicators import add_indicators
-    picks = dedupe(picks)
-    risk = load_risk(); lim = risk["limits"]
-    base = float(lim["catastrophic_stop_pct"])
-    dcfg = (load_strategy() or {}).get("dip", {}) or {}
-    wt, minpx = float(dcfg.get("weak_tape_score", 5)), float(dcfg.get("min_price_weak_tape", 10))
-    valid = valid or _valid_sessions()
     start = min(p["date"] for p in picks)
     end = end or (dt.date.today() + dt.timedelta(days=1)).isoformat()
     first = (dt.date.fromisoformat(start) - dt.timedelta(days=400)).isoformat()
@@ -186,28 +176,74 @@ def whatif(picks, mults=(None, 1.0, 1.5, 2.0), caps=(15, 20, 25), weak_tape=(Fal
         ctx.append((p, float(prior["atr"].iloc[-1]),
                     float(prior["close"].iloc[-1]) < float(prior["sma200"].iloc[-1]),
                     f[f.index >= t0]))
-    cur_mult = float(lim.get("catastrophic_stop_atr_mult", 0) or 0) or None
-    cur_cap = float(lim.get("catastrophic_stop_max_pct", 100) or 100)
+    return ctx
+
+
+def _score(ctx, mult, cap, weak, valid, base, wt, minpx):
+    """Score each pick under one rule set. Returns a list of row dicts."""
+    rows = []
+    for p, atr, below200, f in ctx:
+        kind = p.get("kind", "swing")
+        row = {"date": p["date"], "sym": p["sym"], "kind": kind, "src": p.get("src")}
+        if weak and kind == "dip" and p.get("tape") is not None \
+                and p["tape"] < wt and p["limit"] < minpx and below200:
+            rows.append({**row, "result": "SKIP (weak tape)"}); continue
+        pct = max(base, mult * atr / p["limit"] * 100) if mult else base
+        if kind != "day" and pct > cap:
+            rows.append({**row, "result": f"SKIP (stop {pct:.1f}% > {cap:g}%)"}); continue
+        stop = p["stop"] if kind == "day" else p["limit"] * (1 - pct / 100)
+        r = _sim(f, p["limit"], stop, p["target"], kind, valid, p.get("day_stop"))
+        rows.append({**row, "stop_pct": round(pct, 2), **(r or {"result": "NO FILL"})})
+    return rows
+
+
+def _rule_params():
+    from lib.config import load_risk, load_strategy
+    lim = load_risk()["limits"]
+    dcfg = (load_strategy() or {}).get("dip", {}) or {}
+    return dict(base=float(lim["catastrophic_stop_pct"]),
+                mult=float(lim.get("catastrophic_stop_atr_mult", 0) or 0) or None,
+                cap=float(lim.get("catastrophic_stop_max_pct", 100) or 100),
+                wt=float(dcfg.get("weak_tape_score", 5)),
+                minpx=float(dcfg.get("min_price_weak_tape", 10)))
+
+
+def current_rules(picks, valid=None, end=None, ctx=None):
+    """Score the picks under the rules in config/ right now (ATR stop, cap,
+    weak-tape dip filter). DataFrame, one row per pick. This is what CI
+    compares between a PR and main."""
+    picks = dedupe(picks)
+    rp = _rule_params()
+    ctx = ctx if ctx is not None else _context(picks, end)
+    return pd.DataFrame(_score(ctx, rp["mult"], rp["cap"], True, valid or _valid_sessions(),
+                               rp["base"], rp["wt"], rp["minpx"]))
+
+
+def whatif(picks, mults=(None, 1.0, 1.5, 2.0), caps=(15, 20, 25), weak_tape=(False, True),
+           valid=None, end=None, ctx=None):
+    """Re-score the same picks under alternative stop / dip rules.
+
+    mult=None = flat `limits.catastrophic_stop_pct`. Otherwise the stop is the
+    wider of that and mult × daily ATR(14) (as of the prior close); a pick
+    whose stop exceeds `cap`% is skipped. weak_tape=True applies the dip
+    weak-tape filter (`dip.*` in strategy.yaml) using each pick's `tape`.
+    Returns a DataFrame sorted by total R (best first); the row matching the
+    current config is flagged `current=True`."""
+    picks = dedupe(picks)
+    rp = _rule_params()
+    valid = valid or _valid_sessions()
+    ctx = ctx if ctx is not None else _context(picks, end)
     out = []
     for mult in mults:
         for cap in (caps if mult else (100,)):
             for weak in weak_tape:
-                tot, n, stops, wins = 0.0, 0, 0, 0
-                for p, atr, below200, f in ctx:
-                    kind = p.get("kind", "swing")
-                    if weak and kind == "dip" and p.get("tape") is not None \
-                            and p["tape"] < wt and p["limit"] < minpx and below200:
-                        continue
-                    pct = max(base, mult * atr / p["limit"] * 100) if mult else base
-                    if kind != "day" and pct > cap:
-                        continue
-                    stop = p["stop"] if kind == "day" else p["limit"] * (1 - pct / 100)
-                    r = _sim(f, p["limit"], stop, p["target"], kind, valid, p.get("day_stop"))
-                    if r and r["R"] is not None:
-                        tot += r["R"]; n += 1; stops += r["result"] == "STOP"; wins += r["R"] > 0
+                rows = [r for r in _score(ctx, mult, cap, weak, valid, rp["base"], rp["wt"], rp["minpx"])
+                        if r.get("R") is not None]
                 out.append({"atr_mult": mult, "cap%": cap if mult else None, "weak_tape_filter": weak,
-                            "fills": n, "total_R": round(tot, 2), "stops": stops, "wins": wins,
-                            "current": (mult == cur_mult and (not mult or cap == cur_cap) and weak)})
+                            "fills": len(rows), "total_R": round(sum(r["R"] for r in rows), 2),
+                            "stops": sum(r["result"] == "STOP" for r in rows),
+                            "wins": sum(r["R"] > 0 for r in rows),
+                            "current": (mult == rp["mult"] and (not mult or cap == rp["cap"]) and weak)})
     return pd.DataFrame(out).sort_values("total_R", ascending=False).reset_index(drop=True)
 
 

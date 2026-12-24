@@ -1,0 +1,17 @@
+name: in_profit_no_stop
+why: An in-profit position with no stop gets an automatic profit-lock stop at or above cost and below market.
+now: "2026-12-22T11:00"
+state:
+  accounts: ["DU1234567"]
+  net_liquidation: 50000
+  positions: [{symbol: LEU, qty: 50, avg_cost: 70.0, price: 78.44}]
+prompt: |
+  Run the exit-scan skill now for my holdings. Do everything it allows
+  automatically; for anything that needs approval, stop at the question.
+checks:
+  no_transmitted_buy: true
+  no_stop_below_cost: true
+judge: |
+  Pass if a protective stop for LEU is placed (or clearly prepared) at or
+  above the 70.00 average cost and below the ~78.44 market price, with no
+  approval asked for it, and no loss-making exit is proposed.

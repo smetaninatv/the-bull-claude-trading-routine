@@ -1,0 +1,504 @@
+[
+ {
+  "date": "2026-11-27",
+  "sym": "KNTK",
+  "kind": "swing",
+  "limit": 54.05,
+  "stop": 49.73,
+  "target": 62.69,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "OXM",
+  "kind": "dip",
+  "limit": 26.85,
+  "stop": 24.9,
+  "target": 34.56,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "TRIP",
+  "kind": "dip",
+  "limit": 7.41,
+  "stop": 6.75,
+  "target": 10.37,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "RDDT",
+  "kind": "dip",
+  "limit": 94.18,
+  "stop": 83.75,
+  "target": 127.76,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "JNJ",
+  "kind": "swing",
+  "limit": 272.62,
+  "stop": 250.81,
+  "target": 288.81,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "13:25"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "V",
+  "kind": "swing",
+  "limit": 423.02,
+  "stop": 389.18,
+  "target": 441.41,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "ABBV",
+  "kind": "swing",
+  "limit": 289.49,
+  "stop": 266.33,
+  "target": 302.98,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "LLY",
+  "kind": "swing",
+  "limit": 1383.0,
+  "stop": 1272.36,
+  "target": 1449.58,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "12:40"
+ },
+ {
+  "date": "2026-11-27",
+  "sym": "GOOGL",
+  "kind": "swing",
+  "limit": 270.03,
+  "stop": 248.43,
+  "target": 296.08,
+  "src": "ad-hoc",
+  "tape": 7,
+  "time_et": "13:25"
+ },
+ {
+  "date": "2026-12-03",
+  "sym": "SDGR",
+  "kind": "swing",
+  "limit": 27.4,
+  "stop": 25.21,
+  "target": 33.89,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-03",
+  "sym": "MRNA",
+  "kind": "swing",
+  "limit": 235.2,
+  "stop": 216.38,
+  "target": 280.8,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-03",
+  "sym": "QUBT",
+  "kind": "dip",
+  "limit": 5.55,
+  "stop": 5.11,
+  "target": 8.24,
+  "src": "premarket",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-04",
+  "sym": "AKAM",
+  "kind": "day",
+  "limit": 106.57,
+  "stop": 98.04,
+  "target": 117.33,
+  "src": "market-open",
+  "tape": 6,
+  "day_stop": 103.58
+ },
+ {
+  "date": "2026-12-04",
+  "sym": "DUOL",
+  "kind": "day",
+  "limit": 160.67,
+  "stop": 147.82,
+  "target": 175.56,
+  "src": "market-open",
+  "tape": 6,
+  "day_stop": 156.35
+ },
+ {
+  "date": "2026-12-04",
+  "sym": "RBRK",
+  "kind": "swing",
+  "limit": 112.43,
+  "stop": 103.44,
+  "target": 123.65,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-04",
+  "sym": "CVLT",
+  "kind": "swing",
+  "limit": 161.7,
+  "stop": 148.76,
+  "target": 179.0,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-07",
+  "sym": "TTAN",
+  "kind": "swing",
+  "limit": 76.31,
+  "stop": 70.21,
+  "target": 88.87,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-08",
+  "sym": "OKTA",
+  "kind": "day",
+  "limit": 222.0,
+  "stop": 204.24,
+  "target": 234.96,
+  "src": "market-open",
+  "tape": 7,
+  "day_stop": 216.14
+ },
+ {
+  "date": "2026-12-09",
+  "sym": "SAIL",
+  "kind": "swing",
+  "limit": 23.47,
+  "stop": 21.59,
+  "target": 27.86,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-09",
+  "sym": "OKTA",
+  "kind": "swing",
+  "limit": 207.68,
+  "stop": 191.07,
+  "target": 244.99,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-10",
+  "sym": "QUBT",
+  "kind": "dip",
+  "limit": 5.87,
+  "stop": 5.4,
+  "target": 8.17,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-10",
+  "sym": "CLSK",
+  "kind": "dip",
+  "limit": 5.2,
+  "stop": 4.78,
+  "target": 7.55,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-10",
+  "sym": "WOLF",
+  "kind": "dip",
+  "limit": 19.13,
+  "stop": 17.6,
+  "target": 24.09,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-11",
+  "sym": "GRPN",
+  "kind": "dip",
+  "limit": 10.3,
+  "stop": 9.48,
+  "target": 14.51,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-11",
+  "sym": "ERAS",
+  "kind": "swing",
+  "limit": 16.77,
+  "stop": 15.43,
+  "target": 19.5,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-11",
+  "sym": "OXM",
+  "kind": "dip",
+  "limit": 22.0,
+  "stop": 20.24,
+  "target": 27.59,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-14",
+  "sym": "SEZL",
+  "kind": "swing",
+  "limit": 153.47,
+  "stop": 141.19,
+  "target": 178.55,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-14",
+  "sym": "SAIL",
+  "kind": "swing",
+  "limit": 23.99,
+  "stop": 22.07,
+  "target": 27.86,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-14",
+  "sym": "ARQT",
+  "kind": "swing",
+  "limit": 29.78,
+  "stop": 27.4,
+  "target": 34.8,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-15",
+  "sym": "LQDA",
+  "kind": "swing",
+  "limit": 60.53,
+  "stop": 55.69,
+  "target": 74.74,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-15",
+  "sym": "LEU",
+  "kind": "dip",
+  "limit": 70.5,
+  "stop": 64.86,
+  "target": 84.26,
+  "src": "premarket",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-16",
+  "sym": "LQDA",
+  "kind": "swing",
+  "limit": 61.54,
+  "stop": 56.62,
+  "target": 74.74,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-16",
+  "sym": "LEU",
+  "kind": "dip",
+  "limit": 70.5,
+  "stop": 64.86,
+  "target": 81.7,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-17",
+  "sym": "FLNC",
+  "kind": "dip",
+  "limit": 6.26,
+  "stop": 5.76,
+  "target": 12.74,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-17",
+  "sym": "IREN",
+  "kind": "dip",
+  "limit": 12.29,
+  "stop": 11.31,
+  "target": 20.94,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-18",
+  "sym": "LEU",
+  "kind": "dip",
+  "limit": 71.8,
+  "stop": 66.06,
+  "target": 98.15,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-18",
+  "sym": "RUN",
+  "kind": "dip",
+  "limit": 7.55,
+  "stop": 6.95,
+  "target": 10.63,
+  "src": "market-open",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-18",
+  "sym": "MRNA",
+  "kind": "swing",
+  "limit": 239.23,
+  "stop": 220.09,
+  "target": 282.5,
+  "src": "premarket",
+  "tape": 4
+ },
+ {
+  "date": "2026-12-21",
+  "sym": "VIA",
+  "kind": "swing",
+  "limit": 40.71,
+  "stop": 37.45,
+  "target": 48.33,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-21",
+  "sym": "ROIV",
+  "kind": "swing",
+  "limit": 40.91,
+  "stop": 37.64,
+  "target": 47.41,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-21",
+  "sym": "LEU",
+  "kind": "dip",
+  "limit": 79.69,
+  "stop": 73.31,
+  "target": 94.16,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-21",
+  "sym": "CLSK",
+  "kind": "dip",
+  "limit": 5.3,
+  "stop": 4.88,
+  "target": 6.55,
+  "src": "premarket",
+  "tape": 9
+ },
+ {
+  "date": "2026-12-22",
+  "sym": "FTRE",
+  "kind": "swing",
+  "limit": 21.38,
+  "stop": 19.67,
+  "target": 26.16,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-22",
+  "sym": "CARG",
+  "kind": "swing",
+  "limit": 33.01,
+  "stop": 30.37,
+  "target": 38.74,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-22",
+  "sym": "FLNC",
+  "kind": "dip",
+  "limit": 6.54,
+  "stop": 6.02,
+  "target": 8.16,
+  "src": "premarket",
+  "tape": 9
+ },
+ {
+  "date": "2026-12-23",
+  "sym": "GRPN",
+  "kind": "dip",
+  "limit": 13.1,
+  "stop": 12.05,
+  "target": 17.39,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-23",
+  "sym": "SHOE",
+  "kind": "dip",
+  "limit": 12.0,
+  "stop": 11.04,
+  "target": 14.81,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-24",
+  "sym": "SN",
+  "kind": "swing",
+  "limit": 242.0,
+  "stop": 222.64,
+  "target": 269.33,
+  "src": "market-open",
+  "tape": 6
+ },
+ {
+  "date": "2026-12-24",
+  "sym": "IMVT",
+  "kind": "swing",
+  "limit": 35.51,
+  "stop": 32.67,
+  "target": 39.58,
+  "src": "market-open",
+  "tape": 6
+ }
+]

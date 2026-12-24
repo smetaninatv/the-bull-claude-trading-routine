@@ -69,7 +69,8 @@ Do this for every held long where `last > avg_cost` **and** `should_profit_lock(
    from lib.indicators import ratchet_2bar_stop, chart_target
    stop = profit_lock_stop(avg_cost, last, ratchet_2bar_stop(df))
    target, src = chart_target(df, ref_price=last)
-   ratchet_lock_oca(ib, sym, qty, stop, target, replace_trades=existing_stop_and_target_trades)
+   ratchet_lock_oca(ib, sym, qty, stop, target, replace_trades=existing_stop_and_target_trades,
+                    avg_cost=avg_cost, last=last)   # raises if the stop is below cost or at/above market
    ```
    A fill on either leg cancels the other (OCA), so the winner can't be both stopped and sold. Log it to the journal and report it as **LOCKED (ratchet+target)** with the stop, target, and target source.
 
