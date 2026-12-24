@@ -58,3 +58,12 @@ Every routine run, script and CLI writes a run log (`lib/runlog.py`) to
 `output/runs/<date>/`. Connections and orders are logged even outside a run
 (`adhoc.jsonl`). `python -m lib.runreview --since <date>` analyses them; the
 Saturday `/suggestion-review` does it weekly and fixes what it may (see that skill).
+
+## Merge rule on main
+
+A GitHub ruleset ("Saturday review may self-merge only allowlisted files")
+requires the `merge-guard` check on `main`. It runs only on
+`claude/suggestion-review-*` PRs, using the base branch's `lib/mergeguard.py`;
+on every other PR it is skipped, which counts as passing. So the Saturday review
+can merge a fix only when every changed file is on the allowlist; anything else
+waits for the owner.
