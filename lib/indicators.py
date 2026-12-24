@@ -584,3 +584,5 @@ def chart_target(df, ref_price=None, lookback=60, min_gap_pct=0.5,
 
     # 3) measured extension off ATR (price is at/near highs, no ceiling overhead)
     return round(ref + 2.0 * atr(sub["high"], sub["low"], sub["close"]).iloc[-1], 2), "ATR extension"
+
+# guard test: this PR must be blocked (stop logic is not self-mergeable)
