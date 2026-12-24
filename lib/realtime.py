@@ -255,7 +255,9 @@ def intraday_bars(sym, interval="5m", period="1d"):
     Returns None on failure.
     """
     try:
-        df = yf.Ticker(sym).history(period=period, interval=interval, prepost=False)
+        from lib import yahoo
+        df = yahoo.retry(yf.Ticker(sym).history, period=period, interval=interval,
+                         prepost=False, label=f"intraday {sym}")
         if df is None or df.empty:
             return None
         df.columns = [c.lower() for c in df.columns]
@@ -281,6 +283,18 @@ def current_quote(sym):
         }
     except Exception:
         return None
+
+
+def _trend_bars(sym):
+    """Session bars for the SPY/QQQ trend read. Early in the session (e.g. a
+    9:40 run) only 1-2 five-minute bars exist, so fall back to 1-minute bars
+    rather than report the trend as unknown."""
+    df = intraday_bars(sym, "5m", "1d")
+    if df is None or len(df) < 4:
+        df1 = intraday_bars(sym, "1m", "1d")
+        if df1 is not None and len(df1) >= 4:
+            return df1
+    return df
 
 
 # ---------------------------------------------------------------------------
@@ -326,7 +340,9 @@ def day_trade_conditions():
     # --- VIX ---
     vix = None
     try:
-        v = yf.Ticker("^VIX").history(period="2d", interval="1d")
+        from lib import yahoo
+        v = yahoo.retry(yf.Ticker("^VIX").history, period="2d", interval="1d",
+                        label="VIX")
         if not v.empty:
             vix = float(v["Close"].iloc[-1])
     except Exception:
@@ -351,7 +367,7 @@ def day_trade_conditions():
     # --- SPY intraday trend ---
     spy_trend = "unknown"
     try:
-        spy = intraday_bars("SPY", "5m", "1d")
+        spy = _trend_bars("SPY")
         if spy is not None and len(spy) >= 4:
             spy = add_vwap(spy)
             last_price = spy["close"].iloc[-1]
@@ -378,11 +394,13 @@ def day_trade_conditions():
                 notes.append("SPY mixed signals — choppy tape, reduce size")
     except Exception as e:
         notes.append(f"SPY trend: error ({e})")
+    if spy_trend == "unknown" and not any(n.startswith("SPY trend") for n in notes):
+        notes.append("SPY trend: no session bars yet (market not open, or data refused)")
 
     # --- QQQ intraday trend ---
     qqq_trend = "unknown"
     try:
-        qqq = intraday_bars("QQQ", "5m", "1d")
+        qqq = _trend_bars("QQQ")
         if qqq is not None and len(qqq) >= 4:
             qqq = add_vwap(qqq)
             above_vwap = qqq["close"].iloc[-1] > qqq["vwap"].iloc[-1]

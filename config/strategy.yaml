@@ -31,6 +31,17 @@ day:
   max_entry_above_vwap_atr: 0.2     # if price is already >this×ATR above VWAP, don't enter
                                     # (wait for pullback to the limit, or skip — no chasing)
 
+dip:
+  # Dip-reversion rules. Replay of the Nov 27-Dec 23 suggestions: the weak-tape
+  # filter added ~+1.8R (skipped QUBT/CLSK/RUN/FLNC); requiring a close above
+  # the prior high COST ~4R (it skipped both LEU winners), so it is off.
+  require_close_above_prior_high: false # true: BUYABLE_DIP only after a close
+                                        # above the prior day's high
+  weak_tape_score: 5         # day_trade_conditions score below this = weak tape
+  min_price_weak_tape: 10.0  # in a weak tape, skip dips under this price that
+                             # are also below their 200 SMA
+  max_per_day: 1             # recommend at most this many dip trades per day
+
 orders:
   # Management of UNFILLED resting entry orders (market-open step 1c, exit-scan 4c).
   stale_entry_sessions: 3            # cancel-recommend an entry resting unfilled this many sessions

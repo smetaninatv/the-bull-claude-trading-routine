@@ -20,8 +20,17 @@ limits:
   daily_loss_limit_pct: 3.0 # if down this % on the day, stop proposing NEW entries (exits still run)
   # HARD per-position loss floor, ALWAYS honored — even with no_exit_at_loss.
   # This caps tail risk and is the stop used for position sizing, so risk-per-
-  # trade is real rather than fictional. Set the % to your max tolerable loss.
-  catastrophic_stop_pct: 8.0
+  # trade is real rather than fictional.
+  # Distance from entry = the WIDER of catastrophic_stop_pct and
+  # catastrophic_stop_atr_mult × daily ATR(14), so a volatile name isn't
+  # stopped out by one normal day. Sizing holds the $ risk per trade, so a
+  # wider stop means fewer shares. A trade whose stop would be wider than
+  # catastrophic_stop_max_pct is skipped.
+  # Replay of the Nov 27-Dec 23 suggestions: flat 8% = +4.2R with 13 stops;
+  # 1.5×ATR (cap 20%) = +10.2R with 6 stops; a 15% cap skipped the winners.
+  catastrophic_stop_pct: 8.0        # minimum distance (%)
+  catastrophic_stop_atr_mult: 1.5   # widen to this × daily ATR(14) when further
+  catastrophic_stop_max_pct: 20.0   # stop would need to be wider than this → skip
   pdt_min_equity_usd: 25000 # below this, US margin accounts face the PDT day-trade limit
 
 # Per-style risk (all relative to the account size — IBKR net liquidation, else

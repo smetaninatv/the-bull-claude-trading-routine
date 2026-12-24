@@ -113,7 +113,7 @@ def entry_quality(df, extended_atr=4.0, pullback_atr=2.0):
 
 
 def reversion_quality(df, drop_atr=2.5, rsi_os=35, lookback_high=60,
-                      knife_gate_200=True):
+                      knife_gate_200=True, require_confirm=False):
     """WHEN a beaten-down name is a BUYABLE DIP vs a falling knife.
 
     The mean-reversion complement to entry_quality (which buys strength in
@@ -141,6 +141,12 @@ def reversion_quality(df, drop_atr=2.5, rsi_os=35, lookback_high=60,
     `knife_gate_200=False` relaxes the quality gate to "above the 200 SMA OR the
     200 SMA is still rising" — catches names that dipped just below a rising 200
     (some of our holds recovered from there). Expects add_indicators() columns.
+
+    `require_confirm=True` (config `dip.require_close_above_prior_high`, off by
+    default — in the December replay it skipped the LEU winners): a
+    stabilizing dip is only BUYABLE_DIP once the last close is above the prior
+    bar's high — the turn is confirmed, not hoped for. Until then it is
+    OVERSOLD_WAIT and `trigger` (the prior high) is the level that confirms it.
     Returns a dict (mirrors entry_quality's shape).
     """
     if len(df) < 2:
@@ -165,6 +171,8 @@ def reversion_quality(df, drop_atr=2.5, rsi_os=35, lookback_high=60,
     low20       = float(df["low"].tail(20).min())
     fresh_low   = c <= low20 * 1.01              # within 1% of a 20-day low = still knifing
     stabilizing = (rsi_cross_up or (up_bar and higher_low)) and not fresh_low
+    trigger     = round(float(prev["high"]), 2)  # close above this confirms the turn
+    confirmed   = c > trigger
 
     dropped = (below20_atr >= drop_atr) or (off_high >= 12)
     ideal_entry = round(c, 2)                              # enter on the reversal bar's close
@@ -195,6 +203,10 @@ def reversion_quality(df, drop_atr=2.5, rsi_os=35, lookback_high=60,
     elif not stabilizing:
         label, buyable, reason = "OVERSOLD_WAIT", False, \
             f"down {off_high:.0f}% ({below20_atr:.1f} ATR below the 20 SMA, RSI {rsi_now:.0f}) but no reclaim yet — wait for the turn"
+    elif require_confirm and not confirmed:
+        label, buyable, reason = "OVERSOLD_WAIT", False, \
+            f"down {off_high:.0f}%, turning (RSI {rsi_now:.0f}) but not confirmed — " \
+            f"needs a close above the prior high {trigger}"
     elif knife_gate_200 and not above_200:
         label, buyable, reason = "OVERSOLD_WAIT", False, \
             f"turning up (RSI {rsi_now:.0f}, higher low) but {q200} — strict 200-gate holds it back; watch"
@@ -204,7 +216,8 @@ def reversion_quality(df, drop_atr=2.5, rsi_os=35, lookback_high=60,
 
     return {"below20_atr": round(below20_atr, 2), "off_high_pct": round(off_high, 1),
             "above_200": above_200, "rsi": round(rsi_now, 1), "oversold": oversold,
-            "stabilizing": stabilizing, "fresh_low": fresh_low, "buyable_dip": buyable,
+            "stabilizing": stabilizing, "confirmed": confirmed, "trigger": trigger,
+            "fresh_low": fresh_low, "buyable_dip": buyable,
             "ideal_entry": ideal_entry, "target": target, "stop": stop, "rr": rr,
             "label": label, "reason": reason}
 
