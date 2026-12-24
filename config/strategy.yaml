@@ -42,6 +42,19 @@ dip:
                              # are also below their 200 SMA
   max_per_day: 1             # recommend at most this many dip trades per day
 
+housekeeping:
+  # Weekly cleanup after the Saturday suggestion review (python -m lib.cleanup).
+  # Never touched: journal.md/.db (the trade record), account_equity.json,
+  # market_hours.json, desk_runs.json, config/, and anything tracked in git
+  # except old evals (pruned only with --evals, on the review's PR).
+  keep_run_logs_days: 35        # output/runs/<date>/ (the review reads 4 weeks)
+  keep_reviews_days: 35         # output/reviews/ — picks (suggested trades), scorecards
+  keep_reports_days: 28         # output/reports/
+  keep_charts_days: 28          # output/charts/<date>/
+  keep_eval_picks_weeks: 12     # evals/picks/*.json in the repo (+ their price bars)
+  autorun_log_max_lines: 2000   # output/autorun.log is trimmed to its last N lines
+  temp_max_age_days: 7          # caches, __pycache__, agent-eval temp folders
+
 orders:
   # Management of UNFILLED resting entry orders (market-open step 1c, exit-scan 4c).
   stale_entry_sessions: 3            # cancel-recommend an entry resting unfilled this many sessions

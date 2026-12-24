@@ -342,3 +342,12 @@ def test_empty_daily_bar_is_rebuilt_from_hourly(monkeypatch):
     last = df.iloc[-1]
     assert len(df) == 3 and last["close"] == 12.9 and last["high"] == 13.4 and last["open"] == 12
     assert any("rebuilt from hourly" in p for p in yahoo.problems())
+
+
+def test_housekeeping_due_weekly(tmp_path):
+    runs = tmp_path / "runs.json"
+    runs.write_text(json.dumps({"weekly-review": ["2026-12-25T17:00:00-05:00"]}))
+    assert "housekeeping" in desk.desk_status(now=at("2026-12-26T15:00"), path=str(runs))["due"]
+    desk.record_run("housekeeping", now=at("2026-12-26T15:05"), path=str(runs))
+    assert "housekeeping" not in desk.desk_status(now=at("2026-12-27T10:00"), path=str(runs))["due"]
+    assert "housekeeping" not in desk.desk_status(now=at("2026-12-26T10:00"), path=str(runs))["due"]

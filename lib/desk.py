@@ -26,7 +26,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNS_PATH = os.path.join(_ROOT, "output", "desk_runs.json")
 
 ROUTINES = ("premarket-research", "market-open", "exit-scan",
-            "daily-summary", "weekly-review")
+            "daily-summary", "weekly-review", "housekeeping")
+HOUSEKEEPING_EVERY_DAYS = 6             # weekly cleanup (lib.cleanup), after the Sat review
 
 PREMARKET_FROM = datetime.time(7, 0)    # research is useful from ~7:00 ET
 # Regular open/close come per day from lib.hours (IBKR's published schedule,
@@ -148,6 +149,15 @@ def desk_status(now=None, path=RUNS_PATH):
             due.append("weekly-review")
         else:
             nxt = "weekly-review after the daily summary"
+
+    # Weekly housekeeping (lib.cleanup): from Saturday afternoon (after the cloud
+    # suggestion review), when nothing else is due and it hasn't run this week.
+    if not due:
+        lr = last_run("housekeeping", path)
+        week_ok = lr is None or (now - lr) >= datetime.timedelta(days=HOUSEKEEPING_EVERY_DAYS)
+        weekend = (today.weekday() == 5 and t >= datetime.time(14, 0)) or today.weekday() == 6
+        if week_ok and (weekend or (lr is not None and (now - lr) >= datetime.timedelta(days=8))):
+            due.append("housekeeping")
 
     if not due and nxt is None:
         nd = today if (trading_day and t < PREMARKET_FROM) else next_trading_day(today)

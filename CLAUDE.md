@@ -77,6 +77,7 @@ copying numbers.
 | Daily summary | `/daily-summary` | after close | ~22:15 |
 | Weekly review | `/weekly-review` | Fri after close | ~22:15 Fri |
 | Suggestion review | `/suggestion-review` | Sat | ~19:00 Sat (cloud) |
+| Housekeeping | `/housekeeping` | weekend, after the review | Sat/Sun (desk, local) |
 
 The exit scan runs whenever a session is live (`lib.hours.LIVE_SESSIONS`:
 pre, regular, post and overnight), not only in regular hours; the desk makes
@@ -120,6 +121,8 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
   fake Gateway + fixture data for tests and agent evals; `lib/health.py` — data-source check.
 - `lib/runlog.py` — run log for every routine/script (steps, orders, data problems;
   `adhoc.jsonl` for orders outside a run); `lib/runreview.py` — weekly issue analysis.
+- `lib/cleanup.py` — weekly cleanup of old logs, stored picks, reports, charts, temp files
+  (`housekeeping:` in config/strategy.yaml); never the journal or trade log.
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
   `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
   `report_path()`, `report_subject()`. No IBKR connection.

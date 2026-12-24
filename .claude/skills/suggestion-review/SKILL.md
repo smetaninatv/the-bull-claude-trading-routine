@@ -150,6 +150,19 @@ unavailable, push the branches and put the compare URLs in the email.
 Respect every CLAUDE.md invariant: no change may weaken approvals, the live-account
 guard, `no_exit_at_loss`, or the catastrophic stop without the user asking.
 
+## 5b. Clean up (after the fixes)
+
+Once the fixes are committed and the report files are written:
+- On the review's own PR branch: `.venv/bin/python -m lib.cleanup --evals --apply`
+  prunes `evals/picks/*.json` older than `housekeeping.keep_eval_picks_weeks` and the
+  bars no kept pick needs; commit that with the week's picks (non-critical).
+- Locally (not in the cloud, where the workspace is thrown away): also
+  `.venv/bin/python -m lib.cleanup --apply` for old run logs, stored picks and
+  scorecards, reports, charts, caches and temp folders (`housekeeping:` in
+  config/strategy.yaml). On the laptop the desk also runs the `housekeeping`
+  routine weekly.
+- Put the one-line cleanup result in the report's footer.
+
 ## 6. Report
 
 Email (Gmail `send_message` to the user's own address; cloud: same as other routines):

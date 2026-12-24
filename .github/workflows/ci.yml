@@ -68,8 +68,10 @@ jobs:
         run: |
           python evals/strategy/run.py --out head.json > /dev/null
           git worktree add ../base "origin/${{ github.base_ref }}"
-          # same frozen data for both sides: the PR's picks and bars
-          rm -rf ../base/evals && cp -r evals ../base/evals
+          # same frozen DATA for both sides (the PR's picks and bars); each side runs its own code
+          mkdir -p ../base/evals/strategy
+          rm -rf ../base/evals/picks ../base/evals/strategy/bars
+          cp -r evals/picks ../base/evals/picks && cp -r evals/strategy/bars ../base/evals/strategy/bars
           if [ -f ../base/lib/scorecard.py ] && grep -q "def current_rules" ../base/lib/scorecard.py; then
             (cd ../base && python evals/strategy/run.py --out "$GITHUB_WORKSPACE/base.json" > /dev/null)
           else
