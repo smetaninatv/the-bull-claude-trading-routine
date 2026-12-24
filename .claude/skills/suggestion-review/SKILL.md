@@ -90,6 +90,13 @@ Two kinds of change, handled differently:
    - one change per rule, stated with the before/after numbers.
    Otherwise write "no rule change: not enough evidence" and say what to watch.
 
+**Always** (even with no other change): add this week's picks to the frozen eval
+set so CI can score future rule changes against them —
+`evals/picks/<monday>_to_<friday>.json` (the deduped picks), then
+`.venv/bin/python evals/strategy/refresh_bars.py` to freeze their price bars, then
+`.venv/bin/python -m pytest tests -q` (must pass). The PR's `strategy-eval` check then
+shows the current rules' result on the grown set.
+
 All changes go on a branch `claude/suggestion-review-<date>` with a pull request
 (title "Suggestion review <date>: …", body = the evidence table). **Never merge it,
 never push to main** — the user approves rule changes (CLAUDE.md invariants). If

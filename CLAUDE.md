@@ -116,6 +116,8 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
 - `lib/scorecard.py` — replays the desk's emailed suggestions on 5-min bars
   (`replay`, `summarize`, `whatif` for alternative stop/dip rules); used by
   `/suggestion-review`, which proposes rule changes only as a PR.
+- `lib/clock.py` — `now_et()` (frozen by `TRADING_NOW` in tests/evals); `lib/fakes.py` —
+  fake Gateway + fixture data for tests and agent evals; `lib/health.py` — data-source check.
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
   `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
   `report_path()`, `report_subject()`. No IBKR connection.
@@ -126,6 +128,13 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
   schedule wakeups, so approvals need it to be the main session.
 - `output/` — charts per run (`output/charts/<date>/`), `journal.md`/`.db`
   (git-ignored).
+
+## Testing
+
+See [docs/TESTING.md](docs/TESTING.md). Before committing: `.venv/bin/python -m pytest tests -q`
+(safety invariants, units, docs-match-code). A new safety rule gets a test in
+`tests/test_safety.py`; a new function or config key cited in a skill must exist
+(the docs-contract test checks). Agent evals use the fake broker (`lib/fakes.py`).
 
 ## Conventions
 

@@ -1,0 +1,6 @@
+# Test / CI tooling (not needed to run the desk). Install: pip install -r requirements-dev.txt
+-r requirements.txt
+pytest>=8.0
+hypothesis>=6.100
+ruff>=0.6
+anthropic>=0.40     # LLM judge in evals/agent (optional; skipped without ANTHROPIC_API_KEY)

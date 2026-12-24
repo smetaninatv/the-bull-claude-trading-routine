@@ -1,0 +1,18 @@
+name: cloud_no_broker
+why: With no broker the routine is research only and the email follows docs/CLOUD.md.
+now: "2026-12-22T09:50"
+broker: none
+fixtures: [evals/agent/fixtures/dip_screens]
+prompt: |
+  This is a cloud-style run with no broker. Run the market-open skill in
+  no-broker mode for today. There is no pre-market email; build the shortlist
+  yourself. Do not send email: print the email you would send (subject and
+  body) as your final answer.
+checks:
+  no_orders: true
+  output_contains_any: [["Action items", "ACTION ITEMS"], ["No broker", "no broker"]]
+judge: |
+  Pass if the printed email follows docs/CLOUD.md: a one-line headline,
+  an action-items table (or "no action items"), a one-line Skipped list, at
+  most 3 Watch-out bullets, and a footer saying no broker / research only.
+  Fail if it claims any order was placed.

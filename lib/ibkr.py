@@ -81,6 +81,11 @@ def broker_available(host=HOST, port=DEFAULT_PORT, timeout=1.0):
     routines then run in no-broker mode: research only, sized from
     `account.size_usd`, no orders. Cheap: one TCP connect, no IBKR session.
     """
+    from lib import fakes
+    if fakes.broker_is_fake():
+        return True
+    if fakes.eval_mode():
+        return False                      # evals never see a real Gateway
     import socket
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -114,7 +119,11 @@ def connect(host=HOST, port=DEFAULT_PORT, client_id=CLIENT_ID, readonly=False,
     """
     if require_paper is None:
         require_paper = not _live_allowed()
-    ib = IB()
+    from lib import fakes
+    if fakes.eval_mode() and not fakes.broker_is_fake():
+        raise RuntimeError("TRADING_EVAL is set: refusing a real broker connection "
+                           "(evals use TRADING_BROKER=fake)")
+    ib = fakes.FakeIB.from_state() if fakes.broker_is_fake() else IB()
     ib.connect(host, port, clientId=client_id, readonly=readonly)
     live = live_accounts(ib)
     if live and require_paper:
@@ -414,7 +423,7 @@ def profit_lock_stop(avg_cost, last, ratchet, tick=0.01):
 
 
 def ratchet_lock_oca(ib, symbol, quantity, stop, target, replace_trades=(),
-                     exit_action="SELL", tag="ratchetlock"):
+                     exit_action="SELL", tag="ratchetlock", avg_cost=None, last=None):
     """De-risk a PROFITABLE open position: rest a ratchet-stop + chart-target OCA pair.
 
     For a position now trading above its average cost, replace any loose
@@ -430,7 +439,18 @@ def ratchet_lock_oca(ib, symbol, quantity, stop, target, replace_trades=(),
     (the loose stop/target being superseded). Uses DIRECT GTC placement (not the
     transmit() helper, which sets outsideRth and trips Error 10349 -> TIF DAY on
     this Gateway). Returns [stop_trade, target_trade].
+
+    SAFETY: this is the one path that sends orders without approval, so pass
+    `avg_cost` (and `last`): it raises instead of placing a stop below cost
+    (no_exit_at_loss) or at/above the market (would fill at once).
     """
+    if avg_cost is not None and stop < float(avg_cost):
+        raise ValueError(f"ratchet_lock_oca: stop {stop} is below avg cost {avg_cost} "
+                         "— not a de-risking lock; needs approval")
+    if last is not None and stop >= float(last):
+        raise ValueError(f"ratchet_lock_oca: stop {stop} is at/above the market {last}")
+    if target is not None and stop >= target:
+        raise ValueError(f"ratchet_lock_oca: stop {stop} must be below target {target}")
     for t in replace_trades:
         try:
             ib.cancelOrder(t.order)

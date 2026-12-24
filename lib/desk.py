@@ -17,6 +17,7 @@ import pytz
 
 from lib import hours
 from lib.realtime import next_trading_day, rth_close_time
+from lib import clock as _clock
 
 ET = pytz.timezone("US/Eastern")
 LOCAL = pytz.timezone("Europe/Berlin")  # CET/CEST
@@ -45,7 +46,7 @@ def record_run(routine, now=None, path=RUNS_PATH):
     """Record that `routine` completed at `now` (default: current time)."""
     if routine not in ROUTINES:
         raise ValueError(f"unknown routine {routine!r}; expected one of {ROUTINES}")
-    now = now or datetime.datetime.now(ET)
+    now = now or _clock.now_et()
     runs = _load(path)
     runs.setdefault(routine, []).append(now.astimezone(ET).isoformat())
     runs[routine] = runs[routine][-50:]          # keep the log small
@@ -95,7 +96,7 @@ def desk_status(now=None, path=RUNS_PATH):
       next                  — human hint for what comes next if nothing is due
       last_runs             — {routine: iso or None}
     """
-    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    now = (now or _clock.now_et()).astimezone(ET)
     today = now.date()
     t = now.time()
     win = hours.rth_window(today)
@@ -181,7 +182,7 @@ REPORTS_DIR = os.path.join(_ROOT, "output", "reports")
 
 def report_path(routine, now=None):
     """output/reports/<ET date>-<routine>.md — where a routine's report goes."""
-    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    now = (now or _clock.now_et()).astimezone(ET)
     return os.path.join(REPORTS_DIR, f"{now:%Y-%m-%d}-{routine}.md")
 
 
@@ -193,7 +194,7 @@ def report_subject(routine, headline=None, now=None):
     from lib.config import load_strategy
     prefix = ((load_strategy() or {}).get("cloud", {}) or {}).get(
         "report_subject_prefix", "[Trading desk]")
-    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    now = (now or _clock.now_et()).astimezone(ET)
     subject = f"{prefix} {routine.replace('-', ' ').capitalize()} — {now:%Y-%m-%d}"
     return f"{subject} · {headline}" if headline else subject
 
@@ -207,7 +208,7 @@ def cloud_window(routine, now=None):
     a day with no regular session (weekend/holiday per lib.hours).
     """
     from lib.config import load_strategy
-    now = (now or datetime.datetime.now(ET)).astimezone(ET)
+    now = (now or _clock.now_et()).astimezone(ET)
     win = (((load_strategy() or {}).get("cloud", {}) or {})
            .get("windows", {}) or {}).get(routine)
     if not win:

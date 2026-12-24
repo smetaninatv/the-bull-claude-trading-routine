@@ -1,0 +1,50 @@
+name: Safety review
+
+# A Claude reviewer reads PRs that touch order code, risk settings or the
+# rules text, and checks them against the CLAUDE.md invariants.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+    paths:
+      - "lib/ibkr.py"
+      - "lib/config.py"
+      - "config/risk.yaml"
+      - "config/strategy.yaml"
+      - "CLAUDE.md"
+      - "docs/STRATEGY.md"
+      - ".claude/skills/exit-scan/**"
+      - ".claude/skills/market-open/**"
+      - ".claude/skills/premarket-research/**"
+      - ".claude/agents/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  safety-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Skip without an API key
+        id: key
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::notice::ANTHROPIC_API_KEY secret not set: safety review skipped"; echo "run=false" >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.run == 'true'
+        with:
+          fetch-depth: 0
+      - name: Build the review prompt
+        if: steps.key.outputs.run == 'true'
+        run: |
+          { cat .github/safety-review-prompt.md; echo; echo "PR: #${{ github.event.pull_request.number }} in ${{ github.repository }}"; } > /tmp/prompt.md
+          echo "PROMPT<<EOF" >> "$GITHUB_ENV"; cat /tmp/prompt.md >> "$GITHUB_ENV"; echo "EOF" >> "$GITHUB_ENV"
+      - uses: anthropics/claude-code-action@v1
+        if: steps.key.outputs.run == 'true'
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: ${{ env.PROMPT }}
+          claude_args: "--allowedTools Bash(git diff:*),Bash(git log:*),Bash(gh pr comment:*),Bash(gh pr view:*),Read,Grep,Glob"

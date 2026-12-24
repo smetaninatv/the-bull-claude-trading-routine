@@ -24,6 +24,7 @@ import pytz
 
 warnings.filterwarnings("ignore")
 
+from lib import clock as _clock
 from lib.indicators import (add_vwap, atr_pct, opening_range, is_orb_breakout,
                             level_ladder, inflexion_bias)
 
@@ -74,7 +75,7 @@ def scan(symbols, spy_pct=None, rth_only_for_or=True):
 
     `spy_pct` = SPY's % change today (for relative strength); if None it's fetched.
     """
-    now = datetime.datetime.now(_ET)
+    now = _clock.now_et()
     minutes_elapsed = max(0, (now - now.replace(hour=9, minute=30, second=0, microsecond=0)).total_seconds() / 60)
 
     if spy_pct is None:

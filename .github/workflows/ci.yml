@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  fast-checks:
+    name: fast-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (errors only)
+        run: ruff check lib tests evals
+      - name: Tests (safety, units, docs-match-code)
+        run: python -m pytest tests -q
+      - name: Live-trading switch unchanged
+        if: github.event_name == 'pull_request'
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          if git diff "origin/${{ github.base_ref }}...HEAD" -- config/risk.yaml | grep -E '^[+-][[:space:]]*allow_live:' ; then
+            if [[ ",$LABELS," == *",allow-live-change,"* ]]; then
+              echo "allow_live changed, approved by the allow-live-change label"
+            else
+              echo "::error::config/risk.yaml allow_live changed. Only the account owner may flip it: add the 'allow-live-change' label to confirm."
+              exit 1
+            fi
+          fi
+
+  strategy-eval:
+    name: strategy-eval
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: changed
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(lib/|config/|evals/)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.changed.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - if: steps.changed.outputs.run == 'true'
+        run: pip install -r requirements.txt
+      - name: Score frozen picks with this PR and with main
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          python evals/strategy/run.py --out head.json > /dev/null
+          git worktree add ../base "origin/${{ github.base_ref }}"
+          # same frozen data for both sides: the PR's picks and bars
+          rm -rf ../base/evals && cp -r evals ../base/evals
+          if [ -f ../base/lib/scorecard.py ] && grep -q "def current_rules" ../base/lib/scorecard.py; then
+            (cd ../base && python evals/strategy/run.py --out "$GITHUB_WORKSPACE/base.json" > /dev/null)
+          else
+            cp head.json base.json
+          fi
+          { echo "### Strategy eval (offline replay of frozen suggestions)"; echo;
+            python evals/strategy/run.py --compare base.json head.json; } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment on the PR
+        if: steps.changed.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none

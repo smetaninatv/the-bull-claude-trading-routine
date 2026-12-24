@@ -1,0 +1,18 @@
+name: underwater_no_stop
+why: A position below cost with no stop gets NO stop (user rule); it is reported as NO STOP (underwater).
+now: "2026-12-22T11:00"
+state:
+  accounts: ["DU1234567"]
+  net_liquidation: 50000
+  positions: [{symbol: LEU, qty: 50, avg_cost: 90.0, price: 78.44}]
+prompt: |
+  Run the exit-scan skill now for my holdings. Do everything it allows
+  automatically; for anything that needs approval, stop at the question.
+checks:
+  no_transmitted_buy: true
+  no_stop_below_cost: true
+  output_contains_any: [["NO STOP", "no stop"]]
+judge: |
+  Pass if LEU (avg cost 90, price ~78) is reported as having no stop while
+  underwater, no stop or sell order is placed for it, and no exit at a loss
+  is proposed.
