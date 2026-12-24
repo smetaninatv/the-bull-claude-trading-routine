@@ -68,12 +68,18 @@ Goal: hand the user a ranked, decision-ready shortlist of day- and swing-trade c
    holds = [p.contract.symbol for p in portfolio(ib)]
    # knife_gate_200=False = our style (recoveries from BELOW the 200 SMA, like RDDT);
    # set True for a stricter above-200-only list. include_wait=True adds a watchlist.
-   dip = oversold_reversion(extra=holds, per=30, knife_gate_200=False, include_wait=False)
+   from lib.config import stop_plan
+   from lib.realtime import day_trade_conditions
+   tape = day_trade_conditions()["score"]          # weak tape blocks cheap below-200 dips
+   dip = oversold_reversion(extra=holds, per=30, knife_gate_200=False, include_wait=False,
+                            tape_score=tape)
    for r in dip[:10]:
+       sp = stop_plan(r["ideal_entry"], atr=r["atr"])   # catastrophic stop, ATR-aware
        print(f"{r['sym']:6} {r['label']} off-high={r['off_high_pct']}% RSI={r['rsi']} "
-             f"a200={r['above_200']} entry={r['ideal_entry']} stop={r['stop']} tgt={r['target']} RR={r['rr']}")
+             f"a200={r['above_200']} entry={r['ideal_entry']} swing-stop={r['stop']} "
+             f"cat-stop={sp['stop']} ({sp['pct']}%, ok={sp['ok']}) tgt={r['target']} RR={r['rr']}")
    ```
-   Render as the **Dip-reversion board** in the report: `symbol | off-high% | RSI | above-200? | entry | stop | target | R:R | reason`. Each is a mean-reversion long: it dropped (off-high% / ATRs below the 20 SMA), the decline is **stabilizing** (RSI leaving oversold or a higher-low reversal bar — NOT still carving fresh 20-day lows, which labels FALLING_KNIFE and is excluded), entry on the reversal bar, stop under the swing low, target = the mean it fell from. **Apply judgment:** `a200=False` names are deeper-value/higher-beta (our edge, but riskier — many are small-cap crypto/quantum/solar names on this board); prefer liquid, quality names and a real or improving catalyst. These are TP-only-friendly (defined reversion target). This board complements — does not replace — the momentum boards; a name can be a legit buy from either.
+   Render as the **Dip-reversion board** in the report: `symbol | off-high% | RSI | above-200? | entry | stop | target | R:R | reason`. Each is a mean-reversion long: it dropped (off-high% / ATRs below the 20 SMA), the decline is **stabilizing** (RSI leaving oversold or a higher-low reversal bar — NOT still carving fresh 20-day lows, which labels FALLING_KNIFE and is excluded), entry on the reversal bar, stop under the swing low, target = the mean it fell from. **Apply judgment:** `a200=False` names are deeper-value/higher-beta (our edge, but riskier — many are small-cap crypto/quantum/solar names on this board); prefer liquid, quality names and a real or improving catalyst. These are TP-only-friendly (defined reversion target). **Recommend at most `dip.max_per_day` dip trades** (best R:R first); skip any whose `stop_plan(...)["ok"]` is False. This board complements — does not replace — the momentum boards; a name can be a legit buy from either.
 
 2. **Build the candidate universe — FULLY DYNAMIC, no hardcoded watchlist.** The universe is searched live every run:
    ```python

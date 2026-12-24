@@ -67,7 +67,9 @@ Sections, in this order:
    the reader might expect: earlier candidates and the top day-trade names.
 4. **Watch out**: up to 3 bullets, only if a point changes a decision. For
    example: earnings inside the hold, an unverified headline, or a data gap
-   that weakens the call ("tape score partial: Yahoo rate-limited").
+   that weakens the call ("tape score partial: Yahoo rate-limited"). Take
+   data gaps from `lib.yahoo.problems()` at the end of the run rather than
+   guessing; a market scan served by TradingView is not a gap.
    Leave this section out when there's nothing.
 5. **Footer**: one small line, e.g. `No broker: research only, holdings not
    checked, sized from $<account.size_usd> · data: yfinance · full report:

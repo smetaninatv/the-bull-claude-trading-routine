@@ -13,6 +13,8 @@ import warnings
 
 import yfinance as yf
 
+from lib import yahoo
+
 try:                                    # custom full-market screener (yfinance >= 0.2.4x)
     from yfinance import EquityQuery as _Q
 except Exception:                       # pragma: no cover - very old yfinance
@@ -47,7 +49,7 @@ def yahoo_screen(name="gainers", count=25):
     """
     key = SCREENS.get(name, name)
     try:
-        res = yf.screen(key, count=count)
+        res = yahoo.retry(yf.screen, key, count=count, label=f"screen '{name}'")
         return [q["symbol"] for q in res.get("quotes", []) if q.get("symbol")]
     except Exception as e:
         _warn(f"screen '{name}' failed ({type(e).__name__}: {e}) — skipped")
@@ -154,7 +156,9 @@ def market_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000,
     3-month daily average, so **pre-market it under-reports** (little has traded yet).
     Pre-market: pass `min_relvol=0` and lean on `pct_change` / gap; relvol is most
     meaningful once the regular session is underway. Returns [] (with a stderr warn)
-    if the custom-query API is unavailable or Yahoo is unreachable.
+    if the custom-query API is unavailable or Yahoo is unreachable. When Yahoo
+    refuses (401/429) after retries, falls back to `lib.yahoo.tradingview_scan`
+    (rows carry `source`: 'yahoo' | 'tradingview').
     """
     if _Q is None:
         _warn("EquityQuery unavailable (old yfinance) - market_scan skipped; "
@@ -168,10 +172,16 @@ def market_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000,
             _Q("gt", ["dayvolume", min_dayvol]),
             _Q("gt", ["percentchange", min_pct_change]),
         ])
-        res = yf.screen(q, sortField="percentchange", sortAsc=False, size=size)
+        res = yahoo.retry(yf.screen, q, sortField="percentchange", sortAsc=False,
+                          size=size, label="market_scan")
     except Exception as e:
-        _warn(f"market_scan query failed ({type(e).__name__}: {e}) - skipped")
-        return []
+        _warn(f"market_scan query failed ({type(e).__name__}: {e}) - trying TradingView")
+        rows = yahoo.tradingview_scan(min_price=min_price, min_mktcap=min_mktcap,
+                                      min_dayvol=min_dayvol, min_pct_change=min_pct_change,
+                                      min_relvol=min_relvol, size=size)
+        if rows:
+            yahoo.note_problem("market_scan: Yahoo refused, used the TradingView scanner")
+        return rows
 
     rows = []
     for x in res.get("quotes", []):
@@ -191,6 +201,7 @@ def market_scan(min_price=5, min_mktcap=2_000_000_000, min_dayvol=1_000_000,
             "avg_vol_3m": avg,
             "relvol": round(relvol, 2) if relvol is not None else None,
             "mktcap": x.get("marketCap"),
+            "source": "yahoo",
         })
     rows.sort(key=lambda r: (r["relvol"] is None, -(r["relvol"] or 0)))
     return rows
@@ -202,7 +213,7 @@ def market_scan_symbols(**kwargs):
 
 
 def oversold_reversion(extra=None, per=40, knife_gate_200=True, want=("BUYABLE_DIP",),
-                       include_wait=False):
+                       include_wait=False, tape_score=None):
     """Discover beaten-down names that are turning back up — the mean-reversion
     board. Complements discover()/dynamic_universe(), which only look
     at gainers/most-active (momentum). This looks at the LOSERS.
@@ -214,11 +225,26 @@ def oversold_reversion(extra=None, per=40, knife_gate_200=True, want=("BUYABLE_D
     and the turn has started). Set `include_wait=True` to also return OVERSOLD_WAIT
     names (dropped & oversold but no reclaim yet — a watchlist).
 
+    Rules from `dip:` in config/strategy.yaml:
+      - `require_close_above_prior_high`: BUYABLE_DIP needs a close above the
+        prior day's high (else OVERSOLD_WAIT with `trigger` = that high).
+      - weak tape: pass `tape_score` (lib.realtime.day_trade_conditions score).
+        Below `weak_tape_score`, a name under `min_price_weak_tape` that is
+        also below its 200 SMA is relabelled WEAK_TAPE_SKIP (not buyable).
+      - `max_per_day` is applied by the caller (recommend the top N only).
+
     Returns a list of dicts: {sym, last, label, off_high_pct, below20_atr, rsi,
-    above_200, ideal_entry, target, stop, rr, reason}, sorted best-first
-    (buyable first, then by R:R). Degrades gracefully (skips unreadable names).
+    above_200, ideal_entry, target, stop, rr, trigger, confirmed, atr, reason},
+    sorted best-first (buyable first, then by R:R). `atr` is the daily ATR(14)
+    for `lib.config.stop_plan`. Degrades gracefully (skips unreadable names).
     """
+    from lib.config import load_strategy
     from lib.indicators import add_indicators, reversion_quality
+    dcfg = (load_strategy() or {}).get("dip", {}) or {}
+    confirm = bool(dcfg.get("require_close_above_prior_high", False))
+    weak = (tape_score is not None
+            and float(tape_score) < float(dcfg.get("weak_tape_score", 5)))
+    min_px = float(dcfg.get("min_price_weak_tape", 10))
     want = set(want) | ({"OVERSOLD_WAIT"} if include_wait else set())
     cand, seen = [], set()
     for s in (list(yahoo_screen("losers", per)) + list(yahoo_screen("most_shorted", per))
@@ -233,9 +259,17 @@ def oversold_reversion(extra=None, per=40, knife_gate_200=True, want=("BUYABLE_D
             if df is None or len(df) < 210:
                 continue
             df = add_indicators(df)
-            rq = reversion_quality(df, knife_gate_200=knife_gate_200)
+            rq = reversion_quality(df, knife_gate_200=knife_gate_200,
+                                   require_confirm=confirm)
+            last = round(float(df["close"].iloc[-1]), 2)
+            if weak and rq.get("label") == "BUYABLE_DIP" and last < min_px \
+                    and not rq.get("above_200"):
+                rq = {**rq, "label": "WEAK_TAPE_SKIP", "buyable_dip": False,
+                      "reason": f"weak tape ({tape_score}/10): under ${min_px:g} and "
+                                f"below the 200 SMA — skip"}
             if rq.get("label") in want:
-                out.append({"sym": sym, "last": round(float(df["close"].iloc[-1]), 2), **rq})
+                out.append({"sym": sym, "last": last,
+                            "atr": round(float(df["atr"].iloc[-1]), 4), **rq})
         except Exception:
             continue
     out.sort(key=lambda r: (r["label"] != "BUYABLE_DIP", -(r.get("rr") or 0)))
@@ -249,7 +283,8 @@ def yahoo_bars(symbol, period="1y", interval="1d"):
     use yfinance conventions (e.g. period='1y'/'5d', interval='1d'/'5m').
     Returns None if no data.
     """
-    h = yf.Ticker(symbol).history(period=period, interval=interval, auto_adjust=True)
+    h = yahoo.retry(yf.Ticker(symbol).history, period=period, interval=interval,
+                    auto_adjust=True, label=f"bars {symbol}")
     if h is None or h.empty:
         return None
     h = h.reset_index()

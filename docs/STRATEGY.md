@@ -80,6 +80,13 @@ The momentum lenses structurally reject names that dropped hard (they are
 - **`FALLING_KNIFE`** — close within 1% of the 20-day low. **Excluded.**
 - `knife_gate_200`: `False` (default) also allows recoveries from below the
   200 SMA (higher beta); `True` restricts to dips inside an uptrend.
+- **Weak tape** (`dip.weak_tape_score`): pass the day's tape score as
+  `tape_score`; below it, a dip under `dip.min_price_weak_tape` that is also
+  below its 200 SMA becomes `WEAK_TAPE_SKIP`.
+- **At most `dip.max_per_day`** dip trades are recommended per day (best R:R
+  first).
+- `dip.require_close_above_prior_high` (off): when on, `BUYABLE_DIP` also
+  needs a close above the prior day's high (`trigger`).
 
 Primarily a swing setup; the same name can be day-traded on its intraday VWAP
 reclaim (the `backside` / `rubber_band` scalps).
@@ -130,9 +137,12 @@ not analyst price targets. On a trend day (score ≥ `day.trend_day_score`) no
 fixed target at all. Analyst targets are context only, e.g. for a RAISE-TARGET
 suggestion.
 
-**Catastrophic stop** — `lib.config.catastrophic_stop(entry)` at
-−`limits.catastrophic_stop_pct`. Always computed, placed by default, and used
-for sizing. The user may decline it per trade; if so, build without it and
+**Catastrophic stop** — `lib.config.stop_plan(entry, atr=daily_atr)`: the
+wider of −`limits.catastrophic_stop_pct` and `limits.catastrophic_stop_atr_mult`
+× daily ATR(14), so one normal day doesn't stop out a volatile name. Sizing
+holds the $ risk, so a wider stop means fewer shares. If the stop would sit
+further than `limits.catastrophic_stop_max_pct`, skip the trade (`ok` False).
+Always computed, placed by default, and used for sizing. The user may decline it per trade; if so, build without it and
 state once that downside is then unbounded.
 
 **Position with no stop** (declined, removed by the user, or cancelled by a

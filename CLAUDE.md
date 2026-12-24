@@ -36,7 +36,9 @@ copying numbers.
 - **Entries** are non-marketable limits at a pullback level — never at or above
   market. Use `prepare_entry()` (entry + catastrophic stop, no fixed target)
   by default.
-- **Catastrophic stop** (user-mandated): always compute and offer it;
+- **Catastrophic stop** (user-mandated): always compute and offer it
+  (`lib.config.stop_plan`: the wider of the % floor and an ATR multiple; skip
+  the trade when it's wider than `limits.catastrophic_stop_max_pct`);
   the user may decline per trade — then build without it and note the open
   downside once.
 - **`no_exit_at_loss`** (user-mandated): never propose a loss-realizing exit
@@ -93,6 +95,9 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
   `is_early_close`, `minutes_to_close`. Use this, not `data.py`, for day-trade signals.
 - `lib/screener.py` — Yahoo/TradingView-style discovery: `market_scan`,
   `discover`, `dynamic_universe`, `oversold_reversion`, bar fallback.
+- `lib/yahoo.py` — Yahoo reliability: `retry()` / `heal()` (clears the bogus
+  crumb yfinance caches after a 429), `tradingview_scan()` fallback for the
+  market scan, `problems()` = what degraded this run (for the report).
 - `lib/daytrade.py` — day-trade ranking (`scan`, `annotate`, `latest_headline`).
 - `lib/indicators.py` — plain-pandas indicators (no pandas-ta: numba lacks
   Py 3.14), resistance/breakout, `level_ladder`, `entry_quality`,

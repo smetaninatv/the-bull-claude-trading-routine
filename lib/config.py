@@ -56,13 +56,47 @@ def add_to_watchlist(symbols, path=None):
     return to_add
 
 
-def catastrophic_stop(entry, side="long", risk=None):
+def catastrophic_stop(entry, side="long", risk=None, atr=None):
     """Hard max-loss stop price — the floor that is ALWAYS honored, even under
-    no_exit_at_loss. Distance from entry = limits.catastrophic_stop_pct."""
+    no_exit_at_loss. Distance from entry = the wider of
+    `limits.catastrophic_stop_pct` and `limits.catastrophic_stop_atr_mult` ×
+    `atr` (daily ATR(14), in price units) when `atr` is given.
+    Use `stop_plan()` to also learn whether the trade is too wide to take."""
+    return stop_plan(entry, atr=atr, side=side, risk=risk)["stop"]
+
+
+def stop_plan(entry, atr=None, side="long", risk=None):
+    """The catastrophic stop for a new entry, with the reason and a go/no-go.
+
+    `atr` = daily ATR(14) in price units (`lib.indicators.atr` on daily bars,
+    or the `atr` column of `add_indicators`). Returns
+      {stop, pct, basis: 'pct'|'atr', atr_pct, ok, reason}
+    `ok` is False when the stop would sit further than
+    `limits.catastrophic_stop_max_pct` from entry: skip that trade (sizing off
+    such a stop leaves a position too small to matter, and the name is too
+    volatile for this book)."""
     risk = risk or load_risk()
-    pct = float(risk["limits"]["catastrophic_stop_pct"])
+    lim = risk["limits"]
+    base = float(lim["catastrophic_stop_pct"])
+    mult = float(lim.get("catastrophic_stop_atr_mult", 0) or 0)
+    cap = float(lim.get("catastrophic_stop_max_pct", 100) or 100)
     entry = float(entry)
-    return entry * (1 - pct / 100.0) if side == "long" else entry * (1 + pct / 100.0)
+    atr_pct = (float(atr) / entry * 100.0) if atr and entry else None
+    pct, basis = base, "pct"
+    if atr_pct is not None and mult > 0 and mult * atr_pct > base:
+        pct, basis = mult * atr_pct, "atr"
+    ok = pct <= cap
+    stop = entry * (1 - pct / 100.0) if side == "long" else entry * (1 + pct / 100.0)
+    if basis == "atr":
+        reason = (f"stop {pct:.1f}% = {mult:g} × daily ATR ({atr_pct:.1f}%), "
+                  f"wider than the {base:g}% minimum")
+    else:
+        reason = f"stop {pct:.1f}% (the {base:g}% minimum covers {mult:g} × ATR)"
+    if not ok:
+        reason += f"; over the {cap:g}% maximum: skip this trade"
+    return {"stop": round(stop, 2), "pct": round(pct, 2), "basis": basis,
+            "atr_pct": round(atr_pct, 2) if atr_pct is not None else None,
+            "ok": ok, "reason": reason}
 
 
 def save_account_equity(value_usd, account=None, path=None):
@@ -115,7 +149,8 @@ def position_size(entry, stop, style="swing", risk=None):
 
     IMPORTANT: pass the stop that will actually be HONORED. With no_exit_at_loss
     on, the only enforced downside stop is the catastrophic floor, so size off
-    `catastrophic_stop(entry, ...)` — otherwise risk-per-trade is understated.
+    `catastrophic_stop(entry, atr=daily_atr)` — otherwise risk-per-trade is
+    understated. A wider (ATR) stop gives fewer shares for the same $ risk.
     """
     risk = risk or load_risk()
     account, _ = account_size(risk)
