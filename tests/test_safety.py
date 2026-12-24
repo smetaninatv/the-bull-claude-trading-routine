@@ -148,7 +148,9 @@ def test_mergeguard_blocks_order_stop_rule_and_skill_files():
     must_block = ["lib/ibkr.py", "lib/indicators.py", "lib/config.py", "lib/screener.py",
                   "config/risk.yaml", "config/strategy.yaml", "docs/STRATEGY.md", "CLAUDE.md",
                   ".claude/skills/exit-scan/SKILL.md", ".claude/skills/suggestion-review/SKILL.md",
-                  ".github/workflows/ci.yml", "lib/mergeguard.py"]
+                  ".github/workflows/ci.yml", "lib/mergeguard.py", "docs/CLOUD.md",
+                  "tests/test_safety.py", "tests/test_docs_contract.py", "tests/conftest.py",
+                  "tests/sub/test_x.py", "evals/strategy/bars/x/../../../lib/ibkr.py"]
     assert mergeguard.blocked(must_block) == must_block
 
 
@@ -157,3 +159,21 @@ def test_mergeguard_allows_data_logs_and_tests():
     ok = ["evals/picks/2026-12-28_to_2027-01-01.json", "evals/strategy/bars/AAPL_5m.csv.gz",
           "tests/test_units.py", "lib/runlog.py", "lib/yahoo.py", "docs/TESTING.md"]
     assert mergeguard.blocked(ok) == []
+
+
+def test_mergeguard_counts_both_sides_of_a_rename(tmp_path):
+    import subprocess
+    from lib import mergeguard
+    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t")
+    (tmp_path / "lib").mkdir(); (tmp_path / "tests").mkdir()
+    (tmp_path / "lib" / "ibkr.py").write_text("orders = 1\n" * 20)
+    g("add", "."); g("commit", "-qm", "base")
+    g("mv", "lib/ibkr.py", "tests/test_units.py"); g("commit", "-qm", "move")
+    import os
+    cwd = os.getcwd(); os.chdir(tmp_path)
+    try:
+        files = mergeguard.changed("HEAD~1...HEAD")
+    finally:
+        os.chdir(cwd)
+    assert "lib/ibkr.py" in files and mergeguard.blocked(files) == ["lib/ibkr.py"]

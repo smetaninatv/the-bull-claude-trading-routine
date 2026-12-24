@@ -117,7 +117,8 @@ Analyse how the routines themselves ran this week, not only what they suggested.
   the user (AskUserQuestion) instead.
 - **Non-critical — fix it:** defined by a PATH ALLOWLIST, not by judgement:
   `lib.mergeguard.SELF_MERGE_ALLOW` (frozen eval data, tests, run-log / cleanup /
-  scorecard / health / Yahoo-layer code, TESTING/CLOUD docs). Fix on
+  scorecard / health / Yahoo-layer code, a few test files, TESTING.md). Never
+  the invariant tests, the guard itself, skills, rules text, config or order code. Fix on
   `claude/suggestion-review-<date>`, add or update a test, run
   `.venv/bin/python -m pytest tests -q`, open the PR. Merge it yourself ONLY if
   `.venv/bin/python -m lib.mergeguard origin/main...HEAD` prints OK **and** the PR's
