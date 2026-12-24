@@ -139,3 +139,21 @@ def test_eval_mode_refuses_real_broker(monkeypatch):
     assert ibkr.broker_available() is False
     with pytest.raises(RuntimeError, match="TRADING_EVAL"):
         ibkr.connect()
+
+
+# --- self-merge allowlist (Saturday review) ---------------------------------
+
+def test_mergeguard_blocks_order_stop_rule_and_skill_files():
+    from lib import mergeguard
+    must_block = ["lib/ibkr.py", "lib/indicators.py", "lib/config.py", "lib/screener.py",
+                  "config/risk.yaml", "config/strategy.yaml", "docs/STRATEGY.md", "CLAUDE.md",
+                  ".claude/skills/exit-scan/SKILL.md", ".claude/skills/suggestion-review/SKILL.md",
+                  ".github/workflows/ci.yml", "lib/mergeguard.py"]
+    assert mergeguard.blocked(must_block) == must_block
+
+
+def test_mergeguard_allows_data_logs_and_tests():
+    from lib import mergeguard
+    ok = ["evals/picks/2026-12-28_to_2027-01-01.json", "evals/strategy/bars/AAPL_5m.csv.gz",
+          "tests/test_units.py", "lib/runlog.py", "lib/yahoo.py", "docs/TESTING.md"]
+    assert mergeguard.blocked(ok) == []

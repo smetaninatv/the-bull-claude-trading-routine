@@ -115,11 +115,16 @@ Analyse how the routines themselves ran this week, not only what they suggested.
   label `needs-approval` and the evidence, and do **not** merge it. In the email, list
   it under **NEEDS YOUR APPROVAL** with the PR link and a yes/no question. Locally, ask
   the user (AskUserQuestion) instead.
-- **Non-critical — fix it:** data plumbing, parsing, logging, email format, evals,
-  tests, docs that don't change a rule. Fix on `claude/suggestion-review-<date>`, add or
-  update a test, run `.venv/bin/python -m pytest tests -q`, open the PR, and once its
-  `fast-checks` pass merge it (`gh pr merge --merge --delete-branch`). If `gh` can't
-  merge from where you run, leave it open and say "ready to merge (non-critical)".
+- **Non-critical — fix it:** defined by a PATH ALLOWLIST, not by judgement:
+  `lib.mergeguard.SELF_MERGE_ALLOW` (frozen eval data, tests, run-log / cleanup /
+  scorecard / health / Yahoo-layer code, TESTING/CLOUD docs). Fix on
+  `claude/suggestion-review-<date>`, add or update a test, run
+  `.venv/bin/python -m pytest tests -q`, open the PR. Merge it yourself ONLY if
+  `.venv/bin/python -m lib.mergeguard origin/main...HEAD` prints OK **and** the PR's
+  `fast-checks` and `merge-guard` checks pass. Anything else — even a one-line change
+  in `lib/indicators.py`, `lib/screener.py`, a skill or CI — is treated as critical.
+  If `gh` can't merge from where you run, leave it open and say "ready to merge
+  (non-critical, merge-guard OK)".
 
 
 

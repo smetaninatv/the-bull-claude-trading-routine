@@ -42,6 +42,22 @@ jobs:
             fi
           fi
 
+  merge-guard:
+    name: merge-guard
+    # PRs from the Saturday review may self-merge only if every file is on the
+    # lib.mergeguard allowlist; anything else fails here and needs the owner.
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'claude/suggestion-review-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m lib.mergeguard "origin/${{ github.base_ref }}...HEAD"
+
   strategy-eval:
     name: strategy-eval
     if: github.event_name == 'pull_request'
