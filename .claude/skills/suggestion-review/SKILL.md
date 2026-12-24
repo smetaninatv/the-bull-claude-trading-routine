@@ -27,7 +27,9 @@ Source of truth = the desk emails (the cloud runs leave no files behind):
 - Locally, also read `output/journal.md` for ad-hoc suggestions in the window
   (src `ad-hoc`, `time_et` = when it was made).
 
-For every ACTION ITEMS row write one pick:
+Each desk email attaches a `picks.json` of its action items (docs/CLOUD.md):
+download it (`download_gmail_attachment`) and use it as is. Only for an email
+without one, build the picks from its ACTION ITEMS text — for every row write one pick:
 `{"date", "sym", "kind", "limit", "stop", "target", "src", "tape"}` plus
 `"day_stop"` for day trades that state an intraday exit, `"time_et"` when the
 email gives a run time.
