@@ -44,5 +44,10 @@ test in `tests/test_agent_grader.py` that a bad run fails.
 
 ## Secrets
 
-CI needs only `ANTHROPIC_API_KEY` (agent evals, safety review; both skip without
-it). IBKR credentials never go into CI.
+The agent evals and the safety review need ONE of these repository secrets
+(both jobs skip without them):
+- `CLAUDE_CODE_OAUTH_TOKEN` — runs on a Claude Pro/Max subscription. Create it
+  with `claude setup-token` and store it with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`.
+- `ANTHROPIC_API_KEY` — pay-per-use API key from the Claude Console.
+
+IBKR credentials never go into CI.
