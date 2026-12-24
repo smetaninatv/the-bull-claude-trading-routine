@@ -44,6 +44,11 @@ def note_problem(msg):
     if msg not in _PROBLEMS:
         _PROBLEMS.append(msg)
         _warn(msg)
+        try:
+            from lib import runlog
+            runlog.event("data_problem", "warn", msg)
+        except Exception:
+            pass
 
 
 def problems():

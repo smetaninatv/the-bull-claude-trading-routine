@@ -15,6 +15,17 @@ Goal: maintain a **ratcheting 2-bar trailing stop** on each position and exit wh
 > - Use near-real-time quotes (`lib.realtime.current_quote`) for extended-hours prices and label them extended/thin.
 > - Cadence outside regular hours: hourly for swings.
 
+## Run log (every run)
+
+Record this run's steps and results with `lib.runlog` (see its docstring):
+- First: `.venv/bin/python -m lib.runlog start exit-scan` (`--mode cloud` in a cloud run).
+- After each numbered step: `.venv/bin/python -m lib.runlog step "<step no. + name>" ok|warn|error|skip "<one-line result>"` —
+  `warn` for degraded data, `skip` for a step that didn't apply, `error` for a step that failed.
+- **Before every `lib.ibkr.transmit(...)`:** log the approval, e.g. `step "approval" ok "user approved CARG 189 @ 33.01 (LIVE)"`. An order sent with no approval step is flagged critical by the weekly analysis. Automatic de-risking (stop raise, profit lock) needs no approval step: the code logs it.
+- Last: `.venv/bin/python -m lib.runlog end ok|error "<the headline result>"`.
+- Broker connections, orders, the profit lock and data problems are logged by the code itself.
+- Cloud runs attach the log (`.venv/bin/python -m lib.runlog path`) to their email as `runlog.jsonl`.
+
 ## Cadence — how often to run
 
 The real downside protection is the **stop order resting at IBKR**, which fires instantly between scans regardless of when this runs. The scan's job is to **raise** that stop (ratchet up), detect re-entry, and run safety exits — so cadence controls how *current* the trailed stop is, not whether you're protected.

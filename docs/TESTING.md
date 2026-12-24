@@ -51,3 +51,10 @@ The agent evals and the safety review need ONE of these repository secrets
 - `ANTHROPIC_API_KEY` — pay-per-use API key from the Claude Console.
 
 IBKR credentials never go into CI.
+
+## Run logs
+
+Every routine run, script and CLI writes a run log (`lib/runlog.py`) to
+`output/runs/<date>/`. Connections and orders are logged even outside a run
+(`adhoc.jsonl`). `python -m lib.runreview --since <date>` analyses them; the
+Saturday `/suggestion-review` does it weekly and fixes what it may (see that skill).

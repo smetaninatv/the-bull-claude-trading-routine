@@ -7,6 +7,16 @@ description: Daily summary (~22:15 CET / after US close, Mon-Fri). Reports the d
 
 Goal: a clean end-of-day record and a short reflection.
 
+## Run log (every run)
+
+Record this run's steps and results with `lib.runlog` (see its docstring):
+- First: `.venv/bin/python -m lib.runlog start daily-summary` (`--mode cloud` in a cloud run).
+- After each numbered step: `.venv/bin/python -m lib.runlog step "<step no. + name>" ok|warn|error|skip "<one-line result>"` —
+  `warn` for degraded data, `skip` for a step that didn't apply, `error` for a step that failed.
+- Last: `.venv/bin/python -m lib.runlog end ok|error "<the headline result>"`.
+- Broker connections, orders, the profit lock and data problems are logged by the code itself.
+- Cloud runs attach the log (`.venv/bin/python -m lib.runlog path`) to their email as `runlog.jsonl`.
+
 ## Steps
 
 1. **Connect & set delayed data.** Pull current `positions(ib)` and `account_value(ib)`.

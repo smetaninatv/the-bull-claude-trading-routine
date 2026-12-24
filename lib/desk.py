@@ -170,7 +170,11 @@ def desk_status(now=None, path=RUNS_PATH):
 
 if __name__ == "__main__":
     import pprint
-    pprint.pprint(desk_status())
+    from lib import runlog
+    with runlog.script("desk-status") as _log:
+        _st = desk_status()
+        pprint.pprint(_st)
+        _log.result = f"due {_st['due']}"
 
 
 # ---------------------------------------------------------------------------

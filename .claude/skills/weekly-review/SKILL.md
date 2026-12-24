@@ -7,6 +7,16 @@ description: Weekly review (~22:15 CET Friday / after US close). Aggregates the 
 
 Goal: turn a week of journal entries into lessons and concrete tweaks.
 
+## Run log (every run)
+
+Record this run's steps and results with `lib.runlog` (see its docstring):
+- First: `.venv/bin/python -m lib.runlog start weekly-review` (`--mode cloud` in a cloud run).
+- After each numbered step: `.venv/bin/python -m lib.runlog step "<step no. + name>" ok|warn|error|skip "<one-line result>"` —
+  `warn` for degraded data, `skip` for a step that didn't apply, `error` for a step that failed.
+- Last: `.venv/bin/python -m lib.runlog end ok|error "<the headline result>"`.
+- Broker connections, orders, the profit lock and data problems are logged by the code itself.
+- Cloud runs attach the log (`.venv/bin/python -m lib.runlog path`) to their email as `runlog.jsonl`.
+
 ## Steps
 
 1. **Connect** (for current account value / open positions) and pull the week's trades: `lib.journal.trades_since(<Monday 00:00 ISO>)`.

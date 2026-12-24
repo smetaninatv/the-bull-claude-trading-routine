@@ -118,6 +118,8 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
   `/suggestion-review`, which proposes rule changes only as a PR.
 - `lib/clock.py` — `now_et()` (frozen by `TRADING_NOW` in tests/evals); `lib/fakes.py` —
   fake Gateway + fixture data for tests and agent evals; `lib/health.py` — data-source check.
+- `lib/runlog.py` — run log for every routine/script (steps, orders, data problems;
+  `adhoc.jsonl` for orders outside a run); `lib/runreview.py` — weekly issue analysis.
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
   `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
   `report_path()`, `report_subject()`. No IBKR connection.

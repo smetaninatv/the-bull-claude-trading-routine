@@ -151,7 +151,29 @@ def connect(host=HOST, port=DEFAULT_PORT, client_id=CLIENT_ID, readonly=False,
         hours.refresh_if_stale(ib)
     except Exception as e:                 # never block a connection on it
         print(f"[ibkr] hours refresh skipped: {e!r}", file=sys.stderr)
+    _log_event("broker_connect", "ok", f"{'LIVE' if live else 'PAPER'} "
+               f"{', '.join(_mask(a) for a in ib.managedAccounts())} client {client_id}")
     return ib
+
+
+def _mask(account):
+    """U21731714 -> U***714 (logs never carry the full account number)."""
+    a = str(account)
+    return a[:1] + "***" + a[-3:] if len(a) > 4 else a
+
+
+def _log_event(name, status, detail, **extra):
+    """Safety events: always recorded, even with no routine run open."""
+    try:
+        from lib import runlog
+        runlog.event(name, status, detail, always=True, **extra)
+    except Exception:
+        pass
+
+
+def _describe(o):
+    px = getattr(o, "lmtPrice", None) if o.orderType == "LMT" else getattr(o, "auxPrice", None)
+    return f"{o.action} {o.totalQuantity:g} {o.orderType} @ {px}"
 
 
 def _usd_per_base(ib, base):
@@ -470,7 +492,10 @@ def ratchet_lock_oca(ib, symbol, quantity, stop, target, replace_trades=(),
                        tif="GTC", ocaGroup=group, ocaType=1, transmit=True)
     tgt_o = LimitOrder(exit_action, quantity, target, orderId=rid(),
                        tif="GTC", ocaGroup=group, ocaType=1, transmit=True)
-    return [ib.placeOrder(contract, stop_o), ib.placeOrder(contract, tgt_o)]
+    trades = [ib.placeOrder(contract, stop_o), ib.placeOrder(contract, tgt_o)]
+    _log_event("auto_profit_lock", "ok", f"{symbol}: {_describe(stop_o)} + {_describe(tgt_o)} (OCA, no approval: de-risking)",
+               symbol=symbol, stop=stop, target=target, avg_cost=avg_cost)
+    return trades
 
 
 def transmit(ib, contract, bracket):
@@ -486,4 +511,8 @@ def transmit(ib, contract, bracket):
     contract = route_for_session(ib, contract, bracket)
     print(f"[ibkr] transmitting {len(bracket)} order(s) for {contract.symbol} "
           f"to {account_mode(ib)} account ({contract.exchange})", file=sys.stderr)
-    return [ib.placeOrder(contract, o) for o in bracket]
+    trades = [ib.placeOrder(contract, o) for o in bracket]
+    _log_event("order_transmit", "ok", f"{account_mode(ib)} {contract.symbol}: "
+               + "; ".join(_describe(o) for o in bracket),
+               symbol=contract.symbol, account_mode=account_mode(ib), legs=len(bracket))
+    return trades

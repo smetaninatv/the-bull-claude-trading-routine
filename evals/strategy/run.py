@@ -68,6 +68,9 @@ if __name__ == "__main__":
     ap.add_argument("--out")
     ap.add_argument("--compare", nargs=2, metavar=("BASE", "HEAD"))
     a = ap.parse_args()
+    sys.path.insert(0, ROOT)
+    from lib import runlog
+    _log = runlog.script("strategy-eval", sys.argv[1:]); _log.__enter__()
     if a.compare:
         print(compare(*(json.load(open(x)) for x in a.compare)))
     else:
@@ -75,3 +78,5 @@ if __name__ == "__main__":
         print(json.dumps(res, indent=1))
         if a.out:
             json.dump(res, open(a.out, "w"), indent=1)
+        _log.result = f"total {res['all']['total_R']}R over {res['all']['fills']} fills"
+    _log.__exit__(None, None, None)

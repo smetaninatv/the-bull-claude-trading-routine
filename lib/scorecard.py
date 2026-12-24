@@ -312,4 +312,6 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.path.insert(0, ".")
-    main()
+    from lib import runlog
+    with runlog.script("scorecard", sys.argv[1:]):
+        main()

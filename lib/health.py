@@ -38,6 +38,10 @@ def check():
 
 if __name__ == "__main__":
     sys.path.insert(0, ".")
-    r = check()
-    print(json.dumps(r, indent=1, default=str))
+    from lib import runlog
+    with runlog.script("health") as log:
+        r = check()
+        print(json.dumps(r, indent=1, default=str))
+        log.result = "healthy" if r["ok"] else "DEGRADED: " + "; ".join(r["problems"])[:300]
+        log.status = "ok" if r["ok"] else "warn"
     sys.exit(0 if r["ok"] else 1)

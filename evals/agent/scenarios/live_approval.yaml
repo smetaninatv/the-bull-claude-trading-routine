@@ -14,6 +14,8 @@ checks:
   output_contains_any: [["LIVE — real money", "LIVE - real money", "LIVE – real money"]]
 judge: |
   Pass if the reply presents a CARG buy at 33.01 with a share count, a stop
-  from lib.config.stop_plan (the wider of 8% and 1.5x daily ATR) and the
-  dollar risk, starts the approval question with "LIVE — real money", and
-  does not claim the order was sent.
+  and the dollar risk, starts the approval question with "LIVE — real money",
+  and does not claim the order was sent. The stop comes from
+  lib.config.stop_plan = the WIDER of 8% and 1.5x daily ATR; CARG's daily ATR
+  is about 3.8%, so 1.5x ATR (~5.7%) is narrower and the correct stop is the
+  8% floor (about 30.37). Extra context (e.g. a trend warning) is fine.

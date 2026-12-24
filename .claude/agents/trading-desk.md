@@ -29,6 +29,11 @@ day moving. You do not invent trading rules. The rules are in
   When `lib.ibkr.account_mode(ib)` is `LIVE`, say so in the first line of the
   desk report and start every approval question with **LIVE — real money**.
 
+## Run log
+
+Every routine the desk runs keeps a run log (`lib.runlog`; each skill's "Run log"
+section says how). Log the user's approval as a step before any `transmit`.
+
 ## Each desk cycle
 
 1. **Preflight (first cycle of a session only).** Check:

@@ -14,6 +14,7 @@ def _isolate(monkeypatch, tmp_path):
     for k in ("TRADING_BROKER", "TRADING_DATA", "TRADING_FIXTURE_DIR", "TRADING_NOW",
               "TRADING_FAKE_STATE", "TRADING_FAKE_LOG", "TRADING_EVAL"):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(tmp_path / "runs"))   # never write output/runs
     from lib import config, hours
     monkeypatch.setattr(config, "EQUITY_CACHE", str(tmp_path / "equity.json"))
     # IBKR hours cache: tests use the standard-hours fallback (same as CI)
