@@ -104,6 +104,12 @@ run's prompt (never write the address into the repo):
   to 5. Attach each as a file reference `sha256:<hash>:<absolute path>`
   (`shasum -a 256 <file>`), with `filename` = the file's name and
   `mimeType: image/png`.
+- Also attach **`picks.json`** (`mimeType: application/json`): one object
+  per action-item row in the `lib.scorecard` format — `date`, `sym`, `kind`
+  (`day` / `dip` / `swing`), `limit`, `stop`, `target`, `src`
+  (`premarket` / `market-open`), `tape`, `time_et` (the run time), and
+  `day_stop` for a day trade with an intraday exit. The Saturday
+  `/suggestion-review` reads these instead of re-parsing the email text.
 
 If the Gmail connector isn't available, the run's own session (Claude app →
 Code) still holds the full report.
