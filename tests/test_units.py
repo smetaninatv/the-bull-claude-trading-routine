@@ -351,3 +351,29 @@ def test_housekeeping_due_weekly(tmp_path):
     desk.record_run("housekeeping", now=at("2026-12-26T15:05"), path=str(runs))
     assert "housekeeping" not in desk.desk_status(now=at("2026-12-27T10:00"), path=str(runs))["due"]
     assert "housekeeping" not in desk.desk_status(now=at("2026-12-26T10:00"), path=str(runs))["due"]
+
+
+def test_health_vix_check_passes_on_market_holiday():
+    """Dec 25 2026: the nightly health email said DEGRADED because the tape
+    score returns vix=None on a holiday by design. That is not a data failure."""
+    from lib import health
+
+    class Holiday:
+        @staticmethod
+        def day_trade_conditions():
+            return {"vix": None, "score": 0, "session": "holiday",
+                    "verdict": "MARKET CLOSED — Christmas Day (US holiday)"}
+
+    class Broken:
+        @staticmethod
+        def day_trade_conditions():
+            return {"vix": None, "score": 5, "notes": []}
+
+    class Fine:
+        @staticmethod
+        def day_trade_conditions():
+            return {"vix": 14.8, "score": 7}
+
+    assert "MARKET CLOSED" in health._market_strength(Holiday)
+    assert health._market_strength(Broken) is None      # still flagged on a trading day
+    assert health._market_strength(Fine) == 14.8
