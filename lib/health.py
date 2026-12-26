@@ -9,6 +9,16 @@ import sys
 import time
 
 
+def _market_strength(realtime):
+    """VIX from the tape score. On a US market holiday day_trade_conditions()
+    short-circuits with vix=None by design, which is not a data failure: report
+    the closed market instead, so the nightly check doesn't flag DEGRADED."""
+    c = realtime.day_trade_conditions()
+    if c.get("vix") is None and c.get("session") == "holiday":
+        return c.get("verdict") or "market holiday"
+    return c.get("vix")
+
+
 def check():
     from lib import realtime, screener, yahoo
     results, problems = [], []
@@ -30,7 +40,7 @@ def check():
           lambda s: s == ["yahoo"])
     probe("TradingView scanner", lambda: len(yahoo.tradingview_scan(min_relvol=0, size=25)), lambda n: n > 0)
     probe("Yahoo daily bars (SPY 1y)", lambda: len(screener.yahoo_bars("SPY", "1y", "1d")), lambda n: n > 200)
-    probe("VIX + market strength score", lambda: realtime.day_trade_conditions()["vix"], lambda v: v is not None)
+    probe("VIX + market strength score", lambda: _market_strength(realtime), lambda v: v is not None)
     probe("Yahoo crumb usable", yahoo.crumb_ok, bool)
     problems += [p for p in yahoo.problems() if p not in problems]
     return {"ok": not problems, "problems": problems, "checks": results}
