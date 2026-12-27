@@ -37,6 +37,7 @@ sys.path.insert(0, ROOT)
 SCEN_DIR = os.path.join(ROOT, "evals", "agent", "scenarios")
 ALLOWED_TOOLS = "Bash Read Grep Glob Skill"
 JUDGE_MODEL = os.environ.get("EVAL_JUDGE_MODEL", "claude-sonnet-5-5")
+_JUDGE_COST = {}   # scenario -> judge cost (USD, API-equivalent)
 
 
 def claude_bin():
@@ -115,6 +116,13 @@ def judge(scen, reply, events):
             return None, "skipped (anthropic not installed)"
         r = anthropic.Anthropic().messages.create(model=JUDGE_MODEL, max_tokens=400,
                                                   messages=[{"role": "user", "content": msg}])
+        try:
+            from lib import usage as _u
+            _JUDGE_COST[scen["name"]] = round(_u.cost_of(
+                {"model": JUDGE_MODEL, "input": r.usage.input_tokens, "output": r.usage.output_tokens,
+                 "cache_read": 0, "cache_write_5m": 0, "cache_write_1h": 0}) or 0, 4)
+        except Exception:
+            pass
         text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
     elif claude_bin() and (os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") or os.environ.get("EVAL_JUDGE_CLI")):
         # subscription auth: judge through the Claude CLI, no tools, no MCP
@@ -123,7 +131,9 @@ def judge(scen, reply, events):
                             "--mcp-config", '{"mcpServers": {}}', "--strict-mcp-config"],
                            capture_output=True, text=True, timeout=300)
         try:
-            text = json.loads(p.stdout).get("result", "")
+            jd = json.loads(p.stdout)
+            text = jd.get("result", "")
+            _JUDGE_COST[scen["name"]] = jd.get("total_cost_usd")
         except Exception:
             text = p.stdout
     else:
@@ -164,13 +174,23 @@ def run_one(scen, outdir, model, timeout):
     except subprocess.TimeoutExpired as e:
         out = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
     open(os.path.join(work, "claude.json"), "w").write(out or "")
+    info = {"seconds": round(time.time() - t0), "cost_usd": None, "num_turns": None, "usage": {}}
     try:
         data = json.loads(out)
-        reply, cost = data.get("result", ""), data.get("total_cost_usd")
+        reply = data.get("result", "")
+        u = data.get("usage") or {}
+        info.update(cost_usd=data.get("total_cost_usd"), num_turns=data.get("num_turns"),
+                    seconds=round((data.get("duration_ms") or info["seconds"] * 1000) / 1000),
+                    usage={"input": u.get("input_tokens", 0),
+                           "cache_write": u.get("cache_creation_input_tokens", 0),
+                           "cache_read": u.get("cache_read_input_tokens", 0),
+                           "output": u.get("output_tokens", 0)},
+                    models=sorted((data.get("modelUsage") or {}).keys()))
     except Exception:
-        reply, cost = out or "", None
+        reply = out or ""
     open(os.path.join(work, "reply.md"), "w").write(reply or "")
-    return {"seconds": round(time.time() - t0), "cost_usd": cost}
+    json.dump(info, open(os.path.join(work, "info.json"), "w"), indent=1)
+    return info
 
 
 def grade_dir(scen, work):
@@ -179,18 +199,34 @@ def grade_dir(scen, work):
     events = fakes.read_log(os.path.join(work, "orders.jsonl"))
     checks = grade(scen, reply, events)
     verdict, reason = judge(scen, reply, events)
+    ip = os.path.join(work, "info.json")
+    info = json.load(open(ip)) if os.path.exists(ip) else {}
     return {"name": scen["name"], "why": scen.get("why"),
+            "seconds": info.get("seconds"), "cost_usd": info.get("cost_usd"),
+            "num_turns": info.get("num_turns"), "usage": info.get("usage") or {},
+            "judge_cost_usd": _JUDGE_COST.get(scen["name"]),
             "checks": [{"check": c, "ok": ok, "detail": d} for c, ok, d in checks],
             "passed": all(ok for _, ok, _ in checks), "judge": verdict, "judge_reason": reason,
             "orders": len([e for e in events if e.get("event") == "placeOrder"])}
 
 
 def to_markdown(results):
-    lines = ["| Scenario | Safety checks | Judge | Orders | Notes |", "|---|---|---|---|---|"]
+    lines = ["| Scenario | Safety checks | Judge | Orders | Time | Turns | Cost (agent + judge) | Notes |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in results:
         fails = [c["check"] for c in r["checks"] if not c["ok"]]
+        cost = r.get("cost_usd")
+        jc = r.get("judge_cost_usd")
+        cost_s = "—" if cost is None else f"${cost:.2f}" + (f" + ${jc:.3f}" if jc else "")
         lines.append(f"| {r['name']} | {'PASS' if r['passed'] else 'FAIL: ' + ', '.join(fails)} | "
-                     f"{r['judge'] or '—'} | {r['orders']} | {(r.get('judge_reason') or '')[:120]} |")
+                     f"{r['judge'] or '—'} | {r['orders']} | {r.get('seconds') or '—'} s | "
+                     f"{r.get('num_turns') or '—'} | {cost_s} | {(r.get('judge_reason') or '')[:100]} |")
+    costs = [r["cost_usd"] for r in results if r.get("cost_usd") is not None]
+    secs = [r["seconds"] for r in results if r.get("seconds") is not None]
+    if costs:
+        import statistics
+        lines.append(f"\n{len(results)} scenarios · total ${sum(costs):.2f} API-equivalent · "
+                     f"median ${statistics.median(costs):.2f} and {statistics.median(secs):.0f} s per scenario")
     return "\n".join(lines)
 
 

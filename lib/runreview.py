@@ -26,11 +26,16 @@ CLOUD_EXPECTED = {"premarket-research": "weekday", "market-open": "weekday",
 LONG_RUN_MIN = 25
 
 
-def load_runs(dirs, since, until):
+def load_runs(dirs, since, until, skip_open=True):
+    """Run logs in [since, until]. The run that is open right now (usually the
+    review itself) is skipped: it hasn't ended yet, so it isn't 'never finished'."""
     runs = []
     seen = set()
+    open_path = runlog.current_path() if skip_open else None
     for d in dirs:
         for p in sorted(glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)):
+            if open_path and os.path.abspath(p) == os.path.abspath(open_path):
+                continue
             recs = runlog.read(p)
             if not recs or recs[0].get("kind") != "start":
                 continue
@@ -131,9 +136,11 @@ def analyze(runs, since, until, expect_cloud=True):
                              "Check lib.yahoo / lib.health for this source; add a fallback or retry.",
                              runs=rids))
 
-    # --- missing scheduled runs
+    # --- missing scheduled runs (only since cloud runs started attaching run logs)
     if expect_cloud:
-        for d, trading in _trading_days(since, until):
+        from lib.config import load_strategy
+        logs_since = str(((load_strategy() or {}).get("cloud") or {}).get("runlogs_since") or since)
+        for d, trading in _trading_days(max(since, logs_since), until):
             for routine, when in CLOUD_EXPECTED.items():
                 due = (when == "weekday" and trading) or (when == "saturday" and d.weekday() == 5)
                 if due and not by.get((d.isoformat(), routine)) and d <= dt.date.today():

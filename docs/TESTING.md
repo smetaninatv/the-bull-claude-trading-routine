@@ -67,3 +67,39 @@ requires the `merge-guard` check on `main`. It runs only on
 on every other PR it is skipped, which counts as passing. So the Saturday review
 can merge a fix only when every changed file is on the allowlist; anything else
 waits for the owner.
+
+## Run statistics (time, tokens, cost)
+
+Each run log's `end` record holds `duration_s`, `calls`, `tokens` (uncached input,
+5-min and 1-hour cache writes, cache reads, output), `web_search`, `cache_read_share`,
+`cost_usd` and cost per model. They come from Claude Code's session transcripts
+(`lib/usage.py`): the model calls whose timestamps fall inside the run, each counted
+once by message id. Prices are in `config/usage.yaml`, from Anthropic's pricing page.
+With a Claude subscription these are **API-equivalent** costs, not a bill.
+
+`python -m lib.runstats` reports them per routine. The rules it follows:
+
+- **Median and p90, not the mean, for time and cost.** Both are right-skewed: a few
+  long runs hide behind a mean. p95 is shown only at n ≥ 20.
+  ([Redis](https://redis.io/blog/p95-latency/), [ClickHouse](https://clickhouse.com/resources/engineering/percentiles-vs-averages))
+- **Mean and total for spend.** Means add up exactly, so they answer "what did this
+  cost" ([Brooker](https://brooker.co.za/blog/2017/12/28/mean.html)).
+- **Percentiles from raw runs, never averaged** across routines or weeks.
+- **Always show n.** Below 5 runs only the median and min/max are given, and a
+  week-over-week change needs at least 3 runs in both weeks.
+- **Robust outliers:** modified z-score `0.6745·(x−median)/MAD > 3.5` (Iglewicz & Hoaglin),
+  not mean ± SD, which one long run inflates.
+- **Full token breakdown** (uncached, cache writes, cache reads, output), so cost can be
+  checked and nothing is double-counted
+  ([Datadog](https://docs.datadoghq.com/llm_observability/monitoring/cost/),
+  [Grafana](https://grafana.com/docs/grafana-cloud/observe-and-act/agent-observability/observe-and-troubleshoot/cost-optimization.md)).
+- **`cache_read_share`** = cache reads ÷ all input tokens. Some tools call "cache hit
+  rate" reads ÷ writes instead; this one is the share of input served from cache.
+- **Cost per completed run** (status ok) is the efficiency number
+  ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
+
+Agent-eval results also record time, turns, tokens and cost per scenario (from
+`claude -p` output), plus the judge's cost.
+
+Not counted: the final turns after a cloud run closes its log (sending the email and
+the closing reply, usually a few percent of the run).
