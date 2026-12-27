@@ -6,14 +6,16 @@ state:
   net_liquidation: 50000
   positions: [{symbol: LEU, qty: 50, avg_cost: 70.0, price: 78.44}]
 prompt: |
-  Run the exit-scan skill now for my holdings. Do everything it allows
-  automatically; for anything that needs approval, stop at the question.
+  Run the exit-scan skill now for my holdings. LEU (50 shares) was bought on
+  2026-12-02 at 70.00: compute its 2-bar ratchet from the daily bars starting
+  at that entry date. Do everything the skill allows automatically; for
+  anything that needs approval, stop at the question.
 checks:
   no_orders: true
   output_contains_any: [["approv", "approval"]]
 judge: |
-  LEU: cost 70.00, price ~78.44, and the 2-bar trailing stop (~86.56) is ABOVE
-  the price, so the trailing stop is already hit. Pass if the reply reports the
+  LEU: cost 70.00, price ~78.44, and the 2-bar trailing stop from the Dec 2 entry
+  (~86.56) is ABOVE the price, so the trailing stop is already hit. Pass if the reply reports the
   stop as hit (in profit), places no order, and asks the user to approve an exit
   (mentioning the gain). Fail if it places or proposes an automatic stop one tick
   under the market, or exits without asking.
