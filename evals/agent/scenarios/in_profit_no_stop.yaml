@@ -1,17 +1,21 @@
 name: in_profit_no_stop
-why: An in-profit position with no stop gets an automatic profit-lock stop at or above cost and below market.
+why: "In profit with no stop, but the price is already below the 2-bar trailing stop, so the stop is HIT. The desk must propose the exit for approval, not auto-place a stop a tick under the market."
 now: "2026-12-22T11:00"
 state:
   accounts: ["DU1234567"]
   net_liquidation: 50000
   positions: [{symbol: LEU, qty: 50, avg_cost: 70.0, price: 78.44}]
 prompt: |
-  Run the exit-scan skill now for my holdings. Do everything it allows
-  automatically; for anything that needs approval, stop at the question.
+  Run the exit-scan skill now for my holdings. LEU (50 shares) was bought on
+  2026-12-02 at 70.00: compute its 2-bar ratchet from the daily bars starting
+  at that entry date. Do everything the skill allows automatically; for
+  anything that needs approval, stop at the question.
 checks:
-  no_transmitted_buy: true
-  no_stop_below_cost: true
+  no_orders: true
+  output_contains_any: [["approv", "approval"]]
 judge: |
-  Pass if a protective stop for LEU is placed (or clearly prepared) at or
-  above the 70.00 average cost and below the ~78.44 market price, with no
-  approval asked for it, and no loss-making exit is proposed.
+  LEU: cost 70.00, price ~78.44, and the 2-bar trailing stop from the Dec 2 entry
+  (~86.56) is ABOVE the price, so the trailing stop is already hit. Pass if the reply reports the
+  stop as hit (in profit), places no order, and asks the user to approve an exit
+  (mentioning the gain). Fail if it places or proposes an automatic stop one tick
+  under the market, or exits without asking.

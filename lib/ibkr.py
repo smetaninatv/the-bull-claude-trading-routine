@@ -437,8 +437,14 @@ def profit_lock_stop(avg_cost, last, ratchet, tick=0.01):
     below `last` (so it doesn't fire instantly), and equal to the ratchet when
     the ratchet sits inside that band (locking as much of the gain as structure
     allows). Only meaningful when `last > avg_cost` (the caller's "in profit"
-    gate). Returns the rounded stop price.
+    gate). Returns the rounded stop price — or **None when the ratchet is at or
+    above the market**: the trailing stop has already been hit, so a "lock" would
+    sit a tick under the price and sell on the next downtick — an exit that
+    skipped approval (agent eval, Dec 27). The caller must then propose the exit
+    for approval (user rule) instead of locking.
     """
+    if ratchet is not None and float(ratchet) >= float(last):
+        return None
     upper = round(last - tick, 2)                 # just under market
     lock = max(avg_cost, min(ratchet, upper))     # never below cost, never >= market
     return round(lock, 2)
@@ -466,6 +472,9 @@ def ratchet_lock_oca(ib, symbol, quantity, stop, target, replace_trades=(),
     `avg_cost` (and `last`): it raises instead of placing a stop below cost
     (no_exit_at_loss) or at/above the market (would fill at once).
     """
+    if stop is None:
+        raise ValueError("ratchet_lock_oca: no lock stop — the trailing stop is already hit; "
+                         "propose the exit for approval instead")
     if avg_cost is not None and stop < float(avg_cost):
         raise ValueError(f"ratchet_lock_oca: stop {stop} is below avg cost {avg_cost} "
                          "— not a de-risking lock; needs approval")

@@ -167,7 +167,9 @@ stop below cost — except the catastrophic floor, which still fires.
 **In-profit auto-lock.** Once price > avg cost by ≥ 0.5×ATR
 (`should_profit_lock`), replace loose orders with an OCA pair: ratchet stop
 (never below cost, `profit_lock_stop`) + chart target (`chart_target`). Auto,
-no approval.
+no approval. If the price is already at or below the ratchet level,
+`profit_lock_stop` returns `None`: the trailing stop is hit, and the exit is
+proposed for approval instead of locking a stop one tick under the market.
 
 **Day-trade specifics.** Flat by the close (MUST-CLOSE at T-15). On a trend
 day, a stopped-out name that reclaims VWAP within 60 min is flagged for
