@@ -1,0 +1,15 @@
+# Model prices for cost estimates (USD per million tokens), from
+# https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-27).
+# Update here when prices change; lib.usage reads this file.
+# NOTE: cloud runs and CI use a Claude subscription (CLAUDE_CODE_OAUTH_TOKEN),
+# so these are API-EQUIVALENT costs — what the same tokens would cost on the
+# API — not an amount billed to you.
+models:
+  claude-opus-5-5:   {input: 4.00, cache_write_5m: 5.00,  cache_write_1h: 8.00, cache_read: 0.20, output: 20.00}
+  claude-opus-5-6:   {input: 4.00, cache_write_5m: 5.00,  cache_write_1h: 8.00, cache_read: 0.20, output: 20.00}
+  claude-sonnet-5-5: {input: 2.00, cache_write_5m: 2.50,  cache_write_1h: 4.00, cache_read: 0.10, output: 10.00}
+  claude-sonnet-5-6: {input: 2.00, cache_write_5m: 2.50,  cache_write_1h: 4.00, cache_read: 0.10, output: 10.00}
+  claude-haiku-5-5:  {input: 0.10, cache_write_5m: 0.125, cache_write_1h: 0.20, cache_read: 0.01, output: 0.50}   # prompts <= 100k tokens
+  claude-fable-5-2:  {input: 8.00, cache_write_5m: 10.00, cache_write_1h: 16.00, cache_read: 0.20, output: 40.00}
+web_search_per_1000: 10.00
+web_fetch_per_1000: 0.00

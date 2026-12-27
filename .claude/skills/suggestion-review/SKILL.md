@@ -104,6 +104,26 @@ Analyse how the routines themselves ran this week, not only what they suggested.
   RemoteTrigger `get_run_log`) and write the **root cause** and a **proposed fix** in one
   line each.
 
+## 4c. Time & cost per routine
+
+Every run log's end record carries its duration, model calls, tokens (uncached input,
+5-min / 1-hour cache writes, cache reads, output), web searches and API-equivalent cost
+(`lib.usage`, prices in `config/usage.yaml`). Report them with the statistics rules in
+docs/TESTING.md § Run statistics:
+
+- Download the run logs of this week AND the previous week (for week-over-week), then
+  `.venv/bin/python -m lib.runstats --since <monday> --until <run date> --prev-since <previous monday> --dir output/runs --dir output/reviews/<date>-runlogs --md output/reviews/<date>-runstats.md --json output/reviews/<date>-runstats.json`
+  (locally add `--evals <latest agent-eval results.json>` when one exists).
+- Read it like this: the **median** is the typical run; **p90** (or max when n < 5) is the
+  tail; **total and mean** cost are what was spent; **cost per ok run** is the efficiency
+  number. Say n every time. Don't claim a week-over-week change below 3 runs a week.
+- Flag in the report: outliers (modified z > 3.5) with their run ids and the step that
+  took the time; a routine whose median cost or time rose > 25% week over week with
+  n ≥ 3 on both sides; a cache-read share below 80% (a prompt or context change is
+  probably breaking the cache); unpriced models (update `config/usage.yaml`).
+- Cost or time fixes follow §5: making a slow step faster in allowlisted code is
+  non-critical; changing a skill, model or schedule needs the user's approval.
+
 ## 5. Improve skills and code
 
 **Which fixes need the user's approval.** Classify every fix before touching anything:
@@ -182,7 +202,11 @@ Email (Gmail `send_message` to the user's own address; cloud: same as other rout
   3. **Why** (≤ 5 bullets).
   4. **Run log & issues**: runs per routine and how they ended, then the issue
      table from `lib.runreview` (severity · issue · root cause · fix).
-  5. **Fixed**: the merged non-critical PR(s), one line per fix.
+  5. **Time & cost**: the `lib.runstats` table (routine · runs · time median/p90 · cost
+     median/p90/total · cost per ok run · tokens per run · cache-read share · Δ vs last
+     week), the week's total, outliers and the slowest steps. Label costs
+     "API-equivalent (subscription)".
+  5b. **Fixed**: the merged non-critical PR(s), one line per fix.
   6. **NEEDS YOUR APPROVAL**: one line per critical fix: what, why, PR link,
      and the question ("Approve? reply yes/no or merge/close the PR"). Omit if none.
   7. **Rule changes**: the evidence-backed rule PR, or "none" and why.
@@ -190,7 +214,7 @@ Email (Gmail `send_message` to the user's own address; cloud: same as other rout
      `orders.stale_entry_sessions` sessions, stop counted first on a shared bar,
      regular hours only, open trades at last price) and "R = risk per trade".
 - Attach `<date>-picks.json` (next week's history), `<date>-scorecard.md`,
-  `<date>-runreview.md` and this run's own `runlog.jsonl`.
+  `<date>-runreview.md`, `<date>-runstats.md` and this run's own `runlog.jsonl`.
 - Save the same body to `output/reviews/<date>-suggestion-review.md`.
 
 Locally, also show the report in the session. Record nothing in the trade log:

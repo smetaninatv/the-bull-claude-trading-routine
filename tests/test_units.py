@@ -257,7 +257,11 @@ def test_runreview_flags_unapproved_order_and_missing_runs(monkeypatch, tmp_path
     monkeypatch.setenv("TRADING_NOW", "2026-12-22T07:31")
     runlog.start("premarket-research", mode="no-broker")
     runlog.step("2 scan", "error", "yahoo down")       # never ended
-    runs = runreview.load_runs([str(runs_dir)], "2026-12-21", "2026-12-22")
+    from lib import config
+    real = config.load_strategy()
+    monkeypatch.setattr(config, "load_strategy",
+                        lambda *a, **k: {**real, "cloud": {**real["cloud"], "runlogs_since": "2026-12-21"}})
+    runs = runreview.load_runs([str(runs_dir)], "2026-12-21", "2026-12-22", skip_open=False)
     issues = runreview.analyze(runs, "2026-12-21", "2026-12-22")
     titles = [i["title"] for i in issues]
     assert any("no approval step" in t and i["severity"] == "critical" for t, i in zip(titles, issues))
@@ -377,3 +381,19 @@ def test_health_vix_check_passes_on_market_holiday():
     assert "MARKET CLOSED" in health._market_strength(Holiday)
     assert health._market_strength(Broken) is None      # still flagged on a trading day
     assert health._market_strength(Fine) == 14.8
+
+
+
+def test_runreview_ignores_days_before_run_logs_and_the_open_run(monkeypatch, tmp_path):
+    from lib import config, runlog, runreview
+    monkeypatch.setenv("TRADING_RUNS_DIR", str(tmp_path / "runs"))
+    real = config.load_strategy()
+    monkeypatch.setattr(config, "load_strategy",
+                        lambda *a, **k: {**real, "cloud": {**real["cloud"], "runlogs_since": "2026-12-22"}})
+    monkeypatch.setenv("TRADING_NOW", "2026-12-23T13:00")
+    runlog.start("suggestion-review", mode="cloud")                 # the open run itself
+    runs = runreview.load_runs([str(tmp_path / "runs")], "2026-12-21", "2026-12-23")
+    assert runs == []
+    titles = [i["title"] for i in runreview.analyze(runs, "2026-12-21", "2026-12-23")]
+    assert not any("Mon Dec 21" in t for t in titles)               # before run logs existed
+    assert "missing run: premarket-research on Tue Dec 22" in titles

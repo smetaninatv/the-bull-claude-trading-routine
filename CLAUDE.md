@@ -123,6 +123,9 @@ up and the daily summary with it, as IBKR's schedule says. CET times shift
   `adhoc.jsonl` for orders outside a run); `lib/runreview.py` — weekly issue analysis.
 - `lib/cleanup.py` — weekly cleanup of old logs, stored picks, reports, charts, temp files
   (`housekeeping:` in config/strategy.yaml); never the journal or trade log.
+- `lib/usage.py` — tokens, time and API-equivalent cost of a run from Claude Code
+  transcripts (prices: `config/usage.yaml`); `lib/runstats.py` — weekly per-routine stats
+  (median/p90, outliers, week-over-week).
 - `lib/desk.py` — `desk_status()` (which routine is due, from the ET clock +
   `output/desk_runs.json`) and `record_run()`; for cloud runs `cloud_window()`,
   `report_path()`, `report_subject()`. No IBKR connection.

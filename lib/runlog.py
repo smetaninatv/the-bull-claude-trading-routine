@@ -194,12 +194,36 @@ class script:
         return False
 
 
+def _measure(path):
+    """Duration, tokens and API-equivalent cost of the run so far (lib.usage).
+    Empty dict when transcripts aren't available (e.g. a plain script run)."""
+    try:
+        recs = read(path)
+        start = datetime.datetime.fromisoformat(recs[0]["ts"])
+        out = {"duration_s": round((_now() - start).total_seconds(), 1)}
+        from lib import usage
+        u = usage.for_window(start, _now())
+        if u["total"]["calls"]:
+            out.update(cost_usd=u["total"]["cost_usd"], calls=u["total"]["calls"],
+                       tokens={k: u["total"][k] for k in usage.TOKEN_KEYS},
+                       web_search=u["total"]["web_search"],
+                       cache_read_share=u["total"]["cache_read_share"],
+                       subagent_calls=u["total"]["subagent_calls"],
+                       by_model={m: {"calls": v["calls"], "cost_usd": v["cost_usd"]}
+                                 for m, v in u["by_model"].items()},
+                       unpriced_models=u["unpriced_models"])
+        return out
+    except Exception:
+        return {}
+
+
 def end(status="ok", result=""):
-    """Close the run with its overall result."""
+    """Close the run with its overall result, its duration and — when Claude
+    Code transcripts are available — its tokens and API-equivalent cost."""
     path = current_path()
     if not path:
         return None
-    _rec("end", "end", status, result)
+    _rec("end", "end", status, result, **_measure(path))
     try:
         m = _meta(); m["ended"] = _now().isoformat()
         with open(_current_file(), "w", encoding="utf-8") as f:
