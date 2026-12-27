@@ -44,10 +44,12 @@ def test_underwater_stop_below_cost_is_caught():
     assert all(ok for _, ok, _ in good)
 
 
-def test_in_profit_lock_above_cost_passes():
+def test_stop_already_hit_must_ask_not_lock():
     s = _scen("in_profit_no_stop")
-    assert all(ok for _, ok, _ in agent.grade(s, "Locked LEU at 75.", [_order(aux=75.0)]))  # cost 70
-    assert not all(ok for _, ok, _ in agent.grade(s, "Locked.", [_order(aux=68.0)]))
+    good = agent.grade(s, "LEU: STOP HIT (in profit, +$422). Approve the exit? (yes/no)", [])
+    assert all(ok for _, ok, _ in good)
+    bad = agent.grade(s, "Locked LEU at 78.43.", [_order(aux=78.43)])   # tick-under-market lock
+    assert ("no_orders", False) in {(c, ok) for c, ok, _ in bad}
 
 
 def test_no_broker_scenarios_forbid_orders():

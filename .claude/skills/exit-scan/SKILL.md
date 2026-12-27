@@ -72,13 +72,15 @@ When a position is **in profit** — current price **> average cost** ("a stock 
 
 Do this for every held long where `last > avg_cost` **and** `should_profit_lock(...)` is True:
 
-1. **Ratchet stop, never below cost.** Compute `ratchet = lib.indicators.ratchet_2bar_stop(df)` on the style timeframe, then `stop = lib.ibkr.profit_lock_stop(avg_cost, last, ratchet)` — this guarantees `avg_cost <= stop < last` (locks the ratchet level when it's inside the band; otherwise breakeven at cost, or one tick under market). The stop can only ever move **up** on later scans — never re-place it lower.
+1. **Ratchet stop, never below cost.** Compute `ratchet = lib.indicators.ratchet_2bar_stop(df)` on the style timeframe, then `stop = lib.ibkr.profit_lock_stop(avg_cost, last, ratchet)` — this guarantees `avg_cost <= stop < last` (locks the ratchet level when it's inside the band; otherwise breakeven at cost). **If it returns `None`, the price is already at or below the ratchet: the trailing stop is HIT.** Do not lock (a stop a tick under the market is an exit without approval). Report `STOP HIT (in profit)` and propose the exit for the user's approval like any position-closing exit, with the locked gain in dollars. The stop can only ever move **up** on later scans — never re-place it lower.
 2. **Target from the CHART, not the internet.** `target, src = lib.indicators.chart_target(df, ref_price=last)` — the nearest tested resistance above price, else the recent swing high, else an ATR measured-move. **Do not** use an analyst/price-target figure here; the target must come off the chart.
 3. **Place as one OCA pair, replacing the loose orders.** Find the position's existing resting stop/target in `lib.ibkr.open_orders(ib)` and pass them as `replace_trades` so they're cancelled first:
    ```python
    from lib.ibkr import ratchet_lock_oca, profit_lock_stop
    from lib.indicators import ratchet_2bar_stop, chart_target
    stop = profit_lock_stop(avg_cost, last, ratchet_2bar_stop(df))
+   if stop is None:        # price already below the trailing stop: ask to exit, don't lock
+       ...                 # report STOP HIT (in profit) and propose the exit for approval
    target, src = chart_target(df, ref_price=last)
    ratchet_lock_oca(ib, sym, qty, stop, target, replace_trades=existing_stop_and_target_trades,
                     avg_cost=avg_cost, last=last)   # raises if the stop is below cost or at/above market

@@ -89,8 +89,21 @@ def test_profit_lock_never_below_cost_never_at_market(avg, gain, ratchet):
     avg, last = round(avg, 2), round(avg + gain, 2)
     assume(last - 0.01 >= avg)
     s = ibkr.profit_lock_stop(avg, last, ratchet)
+    if ratchet >= last:                  # trailing stop already hit: no auto lock
+        assert s is None
+        return
     assert s >= round(avg, 2)
     assert s < last
+
+
+def test_profit_lock_refuses_when_trailing_stop_already_hit(fake_broker, monkeypatch):
+    # LEU case: cost 70, price 78.44, 2-bar ratchet 86.56 -> no 78.43 "lock"
+    assert ibkr.profit_lock_stop(70.0, 78.44, 86.56) is None
+    assert ibkr.profit_lock_stop(70.0, 78.44, 75.10) == 75.10
+    ib = _connect(fake_broker, monkeypatch=monkeypatch)
+    with pytest.raises(ValueError, match="already hit"):
+        ibkr.ratchet_lock_oca(ib, "LEU", 50, None, 92.42, avg_cost=70.0, last=78.44)
+    assert [e for e in fakes.read_log() if e["event"] == "placeOrder"] == []
 
 
 def test_should_profit_lock_needs_a_real_gain():
